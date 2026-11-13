@@ -9,7 +9,9 @@ import "logic/Power.js" as P
 // ring, then the recent power as a chart, statistics as grouped tiles, and the power
 // profile. With withBattery, it also shows what DMS's battery popout does (health, capacity,
 // temperature, other devices' batteries, each battery), so that popout is not needed.
-// State lives in the daemon; this only renders it.
+// Readings few people need (voltage, current, temperature, cycles) sit in a collapsed
+// Details section, which stays as the user leaves it. State lives in the daemon; this only
+// renders it.
 Column {
     id: root
 
@@ -17,6 +19,8 @@ Column {
     property bool active: false
     property bool showChart: true
     property bool withBattery: true
+    property bool detailsExpanded: false
+    property var saveDetailsExpanded: null
     property var openSettings: null
     property var openBattery: null
     property var openBatterySettings: null
@@ -31,8 +35,8 @@ Column {
     readonly property bool levelLow: BatteryService.isLowBattery && !BatteryService.isCharging
     readonly property color accent: charging ? Theme.tertiary : Theme.primary
     readonly property var readings: daemon ? daemon.readings : []
-    // Temperature and cycles are a single battery's; several batteries show theirs below.
-    readonly property var single: readings.length === 1 ? readings[0] : null
+    // Temperature and cycles are a single battery's.
+    readonly property var singleDetails: readings.length === 1 && daemon ? daemon.details[readings[0].name] ?? null : null
     readonly property bool multipleBatteries: !BatteryService.usePreferred && BatteryService.batteries.length > 1
 
     readonly property string batteryLine: {
@@ -47,22 +51,14 @@ Column {
         return parts.join(" · ");
     }
 
-    readonly property var powerTiles: {
+    // The recent power, then the battery's health and capacity as in DMS's battery popout
+    // (without its power tile: the hero card has a better one).
+    readonly property var mainTiles: {
         const values = [];
         if (stats && stats.count >= 2) {
             values.push(tileData(I18n.trFor("batteryPowerUsage", "Average"), texts.watts(stats.average), "equalizer"));
             values.push(tileData(I18n.trFor("batteryPowerUsage", "Peak"), texts.watts(stats.peak), "arrow_upward"));
         }
-        if (sample.volts !== null)
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Voltage"), texts.number(sample.volts, 2, "V"), "electric_meter"));
-        if (sample.amps !== null && sample.direction !== "idle")
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Current"), texts.number(sample.amps, 2, "A"), "electrical_services"));
-        return values;
-    }
-
-    // As in DMS's battery popout, without its power tile: the hero card has a better one.
-    readonly property var batteryTiles: {
-        const values = [];
         if (!withBattery || !BatteryService.batteryAvailable)
             return values;
         const health = parseInt(BatteryService.batteryHealth);
@@ -70,10 +66,19 @@ Column {
             values.push(tileData(I18n.trFor("batteryPowerUsage", "Health"), `${health}%`, "ecg_heart", health / 100, health < 80));
         if (BatteryService.batteryCapacity > 0)
             values.push(tileData(I18n.trFor("batteryPowerUsage", "Capacity"), texts.number(BatteryService.batteryCapacity, 1, "Wh"), "battery_full"));
-        if (single && single.celsius !== null)
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Temperature"), `${Math.round(single.celsius)} °C`, "device_thermostat"));
-        if (single && single.cycles !== null)
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Cycles"), String(single.cycles), "autorenew"));
+        return values;
+    }
+
+    readonly property var detailTiles: {
+        const values = [];
+        if (sample.volts !== null)
+            values.push(tileData(I18n.trFor("batteryPowerUsage", "Voltage"), texts.number(sample.volts, 2, "V"), "electric_meter"));
+        if (sample.amps !== null && sample.direction !== "idle")
+            values.push(tileData(I18n.trFor("batteryPowerUsage", "Current"), texts.number(sample.amps, 2, "A"), "electrical_services"));
+        if (withBattery && singleDetails && singleDetails.celsius !== null)
+            values.push(tileData(I18n.trFor("batteryPowerUsage", "Temperature"), `${Math.round(singleDetails.celsius)} °C`, "device_thermostat"));
+        if (withBattery && singleDetails && singleDetails.cycles !== null)
+            values.push(tileData(I18n.trFor("batteryPowerUsage", "Cycles"), String(singleDetails.cycles), "autorenew"));
         return values;
     }
 
@@ -144,24 +149,26 @@ Column {
         return values;
     }
 
-    // While open with the battery details: other devices' batteries (BatteryService lists
-    // them only while referenced) and each battery's temperature and cycles (read by the
-    // daemon only while asked).
-    readonly property bool wantsDetails: active && withBattery
+    // While open with the battery: other devices' batteries, which BatteryService lists only
+    // while referenced. With the details expanded too: each battery's temperature and cycles,
+    // which the daemon reads only while asked.
+    readonly property bool wantsDevices: active && withBattery
+    readonly property bool wantsDetails: wantsDevices && detailsButton.expanded
     readonly property string detailsKey: `panel-${Math.random().toString(36).slice(2)}`
     property bool _refHeld: false
 
     function _syncDetails() {
         daemon?.setDetails(detailsKey, wantsDetails);
-        if (wantsDetails === _refHeld)
+        if (wantsDevices === _refHeld)
             return;
-        _refHeld = wantsDetails;
-        if (wantsDetails)
+        _refHeld = wantsDevices;
+        if (wantsDevices)
             BatteryService.addRef();
         else
             BatteryService.removeRef();
     }
 
+    onWantsDevicesChanged: _syncDetails()
     onWantsDetailsChanged: _syncDetails()
     onDaemonChanged: _syncDetails()
     Component.onCompleted: _syncDetails()
@@ -286,11 +293,28 @@ Column {
     // ---- Statistics (grouped tiles) -----------------------------------------------------
 
     TileRow {
-        tiles: root.powerTiles
+        tiles: root.mainTiles
+    }
+
+    // Low emphasis: most people never need these. Saved, so it opens the same way next time.
+    DButton {
+        id: detailsButton
+        property bool expanded: root.detailsExpanded
+        anchors.right: parent.right
+        visible: root.detailTiles.length > 0
+        variant: "text"
+        text: expanded ? I18n.trFor("batteryPowerUsage", "Hide details") : I18n.trFor("batteryPowerUsage", "Details")
+        iconName: expanded ? "expand_less" : "expand_more"
+        Accessible.name: text
+        onClicked: {
+            expanded = !expanded;
+            if (typeof root.saveDetailsExpanded === "function")
+                root.saveDetailsExpanded(expanded);
+        }
     }
 
     TileRow {
-        tiles: root.batteryTiles
+        tiles: detailsButton.expanded ? root.detailTiles : []
     }
 
     // ---- Batteries, when there are several (without the battery details) -----------------

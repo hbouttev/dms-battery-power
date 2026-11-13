@@ -65,9 +65,12 @@ PluginComponent {
     readonly property bool polling: consumerCount > 0
     property int consumerCount: 0
     property var _consumers: ({})
-    // An open panel also wants each battery's temperature and cycle count.
+    // An open popout showing its details also wants each battery's temperature and cycle
+    // count. They are kept once read, so the popout shows them at once the next time.
     readonly property bool wantsDetails: Object.keys(_detailConsumers).length > 0
     property var _detailConsumers: ({})
+    // P.BatteryDetails by sysfs name
+    property var details: ({})
     property var _round: ({})
     property string _loggedSource: ""
 
@@ -97,8 +100,13 @@ PluginComponent {
     }
 
     onWantsDetailsChanged: {
-        if (wantsDetails && polling)
-            refresh();
+        if (wantsDetails)
+            refreshDetails();
+    }
+
+    function refreshDetails() {
+        for (let i = 0; i < readers.count; i++)
+            readers.objectAt(i).readDetails();
     }
 
     function refresh() {
@@ -124,7 +132,8 @@ PluginComponent {
             displayWatts: isFinite(displayWatts) ? displayWatts : null,
             volts: sample.volts,
             amps: sample.amps,
-            batteries: readings
+            batteries: readings,
+            details: details
         }, null, 2);
     }
 
@@ -173,8 +182,12 @@ PluginComponent {
             required property string modelData
             name: modelData
             directory: P.supplyDirectory(modelData)
-            details: root.wantsDetails
             onFinished: files => root._collect(name, files)
+            onDetailsRead: files => {
+                const next = Object.assign({}, root.details);
+                next[name] = P.readDetails(files);
+                root.details = next;
+            }
         }
     }
 
@@ -184,7 +197,11 @@ PluginComponent {
         running: root.polling
         repeat: true
         triggeredOnStart: true
-        onTriggered: root.refresh()
+        onTriggered: {
+            root.refresh();
+            if (root.wantsDetails)
+                root.refreshDetails();
+        }
     }
 
     // Plugging or unplugging: read again once the driver has updated, not at the next tick.

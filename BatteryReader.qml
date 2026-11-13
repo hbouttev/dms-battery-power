@@ -7,16 +7,16 @@ import "logic/Power.js" as P
 // emits finished() once all of them have answered.
 //
 // The first read probes power_now. Batteries that have it are read from power_now and
-// status only; the others from current_now, voltage_now and status. While the panel is open
-// (details), it also reads temp and cycle_count, and stops asking for those the driver lacks.
+// status only; the others from current_now, voltage_now and status.
+//
+// readDetails() reads temp and cycle_count apart, for the popout, and stops asking for those
+// the driver lacks.
 QtObject {
     id: root
 
     // sysfs name, e.g. "BAT0", and its directory
     property string name: ""
     property string directory: ""
-
-    property bool details: false
 
     // null: not probed yet
     property var hasPowerNow: null
@@ -25,6 +25,7 @@ QtObject {
     readonly property bool busy: _pending > 0
 
     signal finished(var files)
+    signal detailsRead(var files)
 
     property int _pending: 0
     property int _stalled: 0
@@ -42,15 +43,9 @@ QtObject {
             powerNow: null,
             currentNow: null,
             voltageNow: null,
-            status: null,
-            temp: null,
-            cycleCount: null
+            status: null
         };
         const views = [statusFile];
-        if (details && !_noTemp)
-            views.push(tempFile);
-        if (details && !_noCycles)
-            views.push(cycleFile);
         if (hasPowerNow !== false)
             views.push(powerFile);
         if (hasPowerNow !== true)
@@ -69,6 +64,43 @@ QtObject {
             hasPowerNow = hasPowerNow === null ? P.parseInteger(text) !== null : (P.parseInteger(text) !== null ? true : null);
         if (--_pending === 0)
             finished(_files);
+    }
+
+    property int _detailsPending: 0
+    property int _detailsStalled: 0
+    property var _details: ({})
+
+    function readDetails() {
+        if (!directory)
+            return;
+        // As for read(): a lost answer must not stop these for good.
+        if (_detailsPending > 0 && ++_detailsStalled < 3)
+            return;
+        _detailsStalled = 0;
+        _details = {
+            temp: null,
+            cycleCount: null
+        };
+        const views = [];
+        if (!_noTemp)
+            views.push(tempFile);
+        if (!_noCycles)
+            views.push(cycleFile);
+        if (views.length === 0) {
+            detailsRead(_details);
+            return;
+        }
+        _detailsPending = views.length;
+        for (const view of views)
+            view.reload();
+    }
+
+    function _answerDetail(key, text) {
+        if (_detailsPending <= 0)
+            return;
+        _details[key] = text;
+        if (--_detailsPending === 0)
+            detailsRead(_details);
     }
 
     onDirectoryChanged: {
@@ -108,20 +140,20 @@ QtObject {
     readonly property FileView tempFile: FileView {
         path: root.directory ? `${root.directory}/temp` : ""
         printErrors: false
-        onLoaded: root._answer("temp", text())
+        onLoaded: root._answerDetail("temp", text())
         onLoadFailed: {
             root._noTemp = true;
-            root._answer("temp", null);
+            root._answerDetail("temp", null);
         }
     }
 
     readonly property FileView cycleFile: FileView {
         path: root.directory ? `${root.directory}/cycle_count` : ""
         printErrors: false
-        onLoaded: root._answer("cycleCount", text())
+        onLoaded: root._answerDetail("cycleCount", text())
         onLoadFailed: {
             root._noCycles = true;
-            root._answer("cycleCount", null);
+            root._answerDetail("cycleCount", null);
         }
     }
 }

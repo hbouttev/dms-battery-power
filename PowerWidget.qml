@@ -39,6 +39,7 @@ PluginComponent {
     readonly property bool stableWidth: pluginData.stableWidth !== false
     readonly property bool showChart: pluginData.showChart !== false
     readonly property bool panelWithBattery: pluginData.panelContent !== "power"
+    readonly property bool detailsExpanded: pluginData.detailsExpanded === true
 
     readonly property string batteryStyle: P.normalizeBatteryStyle(pluginData.batteryStyle)
     readonly property bool percentOnlyOnBattery: pluginData.percentOnlyOnBattery === true
@@ -270,6 +271,8 @@ PluginComponent {
                 active: root.interactionActive
                 showChart: root.showChart
                 withBattery: root.panelWithBattery
+                detailsExpanded: root.detailsExpanded
+                saveDetailsExpanded: expanded => root.pluginService?.savePluginData(root.pluginId, "detailsExpanded", expanded)
                 openSettings: () => root.openSettings()
                 openBattery: () => {
                     popout.closePopout?.();

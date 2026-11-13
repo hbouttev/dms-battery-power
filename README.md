@@ -7,9 +7,10 @@ power in the bar: what the laptop draws from the battery, or what the charger pu
   voltage.
 - Optionally shows the battery like DMS's battery widget (same styles, colors and options),
   opens DMS's battery popout and switches the power profile, so one pill can replace both.
-- A popout with the recent power as a chart, its average and peak, the voltage and current, and
-  the power profile. By default it also shows what DMS's battery popout does (health, capacity,
-  temperature, charge cycles, other devices' batteries, each battery), so one popout is enough.
+- A popout with the recent power as a chart, its average and peak, and the power profile. By
+  default it also shows what DMS's battery popout does (health, capacity, other devices'
+  batteries, each battery), so one popout is enough. The voltage, current, temperature and
+  charge cycles are one click away, under *Details*.
 
 <img src="assets/bar.png" width="250" alt="Two bar pills: a bolt and 4,9W, then a battery icon, 58%, a bolt and 5,4W">
 
@@ -95,8 +96,8 @@ later instead of waiting for the next tick.
 
 The popout's chart covers the last 10 minutes, or the time since the last plug or unplug. The
 readings pause with the pill, so the chart starts again after a pause. The battery's
-temperature and charge cycles are read only while the popout is open, and only when the driver
-reports them.
+temperature and charge cycles are read only while the popout shows its details, and only when
+the driver reports them. *Details* stays open or closed as you leave it.
 
 ## IPC
 
