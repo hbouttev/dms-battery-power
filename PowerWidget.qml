@@ -38,6 +38,7 @@ PluginComponent {
     readonly property bool hideWhileCharging: pluginData.whenCharging === "hide"
     readonly property bool stableWidth: pluginData.stableWidth !== false
     readonly property bool showChart: pluginData.showChart !== false
+    readonly property bool panelWithBattery: pluginData.panelContent !== "power"
 
     readonly property string batteryStyle: P.normalizeBatteryStyle(pluginData.batteryStyle)
     readonly property bool percentOnlyOnBattery: pluginData.percentOnlyOnBattery === true
@@ -268,10 +269,15 @@ PluginComponent {
                 daemon: root.daemon
                 active: root.interactionActive
                 showChart: root.showChart
+                withBattery: root.panelWithBattery
                 openSettings: () => root.openSettings()
                 openBattery: () => {
                     popout.closePopout?.();
                     root.openShellPopout(root.popoutService?.batteryPopoutLoader, "battery");
+                }
+                openBatterySettings: () => {
+                    popout.closePopout?.();
+                    PopoutService.openSettingsWithTab("battery");
                 }
                 openProcesses: () => {
                     popout.closePopout?.();

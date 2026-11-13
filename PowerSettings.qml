@@ -268,6 +268,23 @@ PluginSettings {
         text: I18n.trFor("batteryPowerUsage", "Power panel")
     }
 
+    SelectionSetting {
+        settingKey: "panelContent"
+        label: I18n.trFor("batteryPowerUsage", "Content")
+        description: I18n.trFor("batteryPowerUsage", "With the battery, the panel also shows what DMS's battery popout does: health, capacity, temperature, other devices' batteries and each battery.")
+        options: [
+            {
+                label: I18n.trFor("batteryPowerUsage", "Power and battery"),
+                value: "full"
+            },
+            {
+                label: I18n.trFor("batteryPowerUsage", "Power only"),
+                value: "power"
+            }
+        ]
+        defaultValue: "full"
+    }
+
     ToggleSetting {
         settingKey: "showChart"
         label: I18n.trFor("batteryPowerUsage", "Show the chart")

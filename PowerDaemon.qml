@@ -65,6 +65,9 @@ PluginComponent {
     readonly property bool polling: consumerCount > 0
     property int consumerCount: 0
     property var _consumers: ({})
+    // An open panel also wants each battery's temperature and cycle count.
+    readonly property bool wantsDetails: Object.keys(_detailConsumers).length > 0
+    property var _detailConsumers: ({})
     property var _round: ({})
     property string _loggedSource: ""
 
@@ -80,6 +83,22 @@ PluginComponent {
             delete next[key];
         _consumers = next;
         consumerCount = Object.keys(next).length;
+    }
+
+    function setDetails(key, active) {
+        if (!key || Boolean(_detailConsumers[key]) === Boolean(active))
+            return;
+        const next = Object.assign({}, _detailConsumers);
+        if (active)
+            next[key] = true;
+        else
+            delete next[key];
+        _detailConsumers = next;
+    }
+
+    onWantsDetailsChanged: {
+        if (wantsDetails && polling)
+            refresh();
     }
 
     function refresh() {
@@ -154,6 +173,7 @@ PluginComponent {
             required property string modelData
             name: modelData
             directory: P.supplyDirectory(modelData)
+            details: root.wantsDetails
             onFinished: files => root._collect(name, files)
         }
     }

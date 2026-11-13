@@ -9,6 +9,9 @@ and each has a git tag (`v1.0.0`).
 ### Added
 
 - A setting to hide the power panel's chart (shown by default).
+- The power panel shows what DMS's battery popout does: the battery's health, capacity,
+  temperature and charge cycles, other devices' batteries, each battery when there are several,
+  and power-profile warnings. *Panel content* → *Power only* keeps the previous panel.
 
 ## 1.0.0 (2026-11-13)
 

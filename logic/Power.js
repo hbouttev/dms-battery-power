@@ -26,6 +26,8 @@
  * @property {string | null} currentNow current_now, in µA
  * @property {string | null} voltageNow voltage_now, in µV
  * @property {string | null} status     status, e.g. "Discharging"
+ * @property {string | null} [temp]     temp, in tenths of a degree Celsius (only for the panel)
+ * @property {string | null} [cycleCount] cycle_count (only for the panel)
  */
 
 /**
@@ -37,6 +39,8 @@
  * @property {number | null} volts
  * @property {number | null} amps
  * @property {"power" | "current" | "none"} method power_now, or current_now × voltage_now
+ * @property {number | null} celsius temperature, when the driver reports it
+ * @property {number | null} cycles  charge cycles, when the driver counts them
  */
 
 /**
@@ -250,13 +254,18 @@ function readBattery(name, files, pluggedIn) {
         watts = null;
         method = "none";
     }
+    // 0 is what drivers report when they do not measure these.
+    const tenths = parseInteger(files.temp);
+    const cycles = parseInteger(files.cycleCount);
     return {
         name,
         direction: directionOf(files.status, watts, pluggedIn),
         watts,
         volts,
         amps,
-        method
+        method,
+        celsius: tenths !== null && tenths !== 0 && Math.abs(tenths) < 1500 ? tenths / 10 : null,
+        cycles: cycles !== null && cycles > 0 ? cycles : null
     };
 }
 

@@ -8,7 +8,8 @@ power in the bar: what the laptop draws from the battery, or what the charger pu
 - Optionally shows the battery like DMS's battery widget (same styles, colors and options),
   opens DMS's battery popout and switches the power profile, so one pill can replace both.
 - A popout with the recent power as a chart, its average and peak, the voltage and current, and
-  the power profile.
+  the power profile. By default it also shows what DMS's battery popout does (health, capacity,
+  temperature, charge cycles, other devices' batteries, each battery), so one popout is enough.
 
 <img src="assets/bar.png" width="250" alt="Two bar pills: a bolt and 4,9W, then a battery icon, 58%, a bolt and 5,4W">
 
@@ -73,6 +74,7 @@ flows through it, so there is nothing to show.
 | Fixed width | On | Keeps the room of two digits, so the pill keeps its width between 0 and 99 W. |
 | Battery style | Hidden | Icon, Solid, Outline, Circle or Duo: DMS's own battery meter. |
 | Show percentage, Only on battery, Show remaining time, Only on battery | On, off, off, off | As in DMS's battery widget. |
+| Panel content | Power and battery | Or power only, which links to DMS's battery popout instead. |
 | Show the chart | On | The power panel's chart of the last 10 minutes. |
 | Click | Open the power panel | Or DMS's battery popout, switch the power profile, the process list, these settings, or nothing. |
 | Right click | Switch the power profile | Same choices. Switching cycles through the profiles, like a right click on DMS's battery widget. |
@@ -92,7 +94,9 @@ with Quickshell's `FileView`. When the charger is plugged in or out, it reads ag
 later instead of waiting for the next tick.
 
 The popout's chart covers the last 10 minutes, or the time since the last plug or unplug. The
-readings pause with the pill, so the chart starts again after a pause.
+readings pause with the pill, so the chart starts again after a pause. The battery's
+temperature and charge cycles are read only while the popout is open, and only when the driver
+reports them.
 
 ## IPC
 
@@ -120,8 +124,9 @@ wording.
 
 The battery part of the pill draws DMS's own `BatteryMeter` with DMS's `BatteryService`, but
 the logic around it (which text goes where for each style, the colors, the critical pulse)
-follows DMS's `Modules/DBar/Widgets/Battery.qml`. After a DMS update, compare it with the
-battery part of `PowerWidget.qml`.
+follows DMS's `Modules/DBar/Widgets/Battery.qml`. Likewise, the battery parts of the popout
+follow `Modules/DBar/Popouts/BatteryPopoutContent.qml`. After a DMS update, compare them with
+`PowerWidget.qml` and `PowerPanel.qml`.
 
 ## License
 

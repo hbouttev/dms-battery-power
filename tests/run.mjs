@@ -84,6 +84,16 @@ test("ignores the sign drivers give the current", () => {
     close(r.watts, 22);
 });
 
+test("reads the temperature and cycle count when present", () => {
+    const r = P.readBattery("BAT0", files({ powerNow: "8000000", status: "Discharging", temp: "312\n", cycleCount: "87\n" }), false);
+    close(r.celsius, 31.2);
+    assert.equal(r.cycles, 87);
+    const none = P.readBattery("BAT0", files({ powerNow: "8000000", status: "Discharging", temp: "0", cycleCount: "0" }), false);
+    assert.equal(none.celsius, null);
+    assert.equal(none.cycles, null);
+    assert.equal(P.readBattery("BAT0", files({ powerNow: "8000000", status: "Discharging" }), false).cycles, null);
+});
+
 test("marks a battery without readings unreadable", () => {
     const r = P.readBattery("BAT0", files({ status: "Discharging" }), false);
     assert.equal(r.watts, null);

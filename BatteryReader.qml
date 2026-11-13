@@ -7,7 +7,8 @@ import "logic/Power.js" as P
 // emits finished() once all of them have answered.
 //
 // The first read probes power_now. Batteries that have it are read from power_now and
-// status only; the others from current_now, voltage_now and status.
+// status only; the others from current_now, voltage_now and status. While the panel is open
+// (details), it also reads temp and cycle_count, and stops asking for those the driver lacks.
 QtObject {
     id: root
 
@@ -15,8 +16,12 @@ QtObject {
     property string name: ""
     property string directory: ""
 
+    property bool details: false
+
     // null: not probed yet
     property var hasPowerNow: null
+    property bool _noTemp: false
+    property bool _noCycles: false
     readonly property bool busy: _pending > 0
 
     signal finished(var files)
@@ -37,9 +42,15 @@ QtObject {
             powerNow: null,
             currentNow: null,
             voltageNow: null,
-            status: null
+            status: null,
+            temp: null,
+            cycleCount: null
         };
         const views = [statusFile];
+        if (details && !_noTemp)
+            views.push(tempFile);
+        if (details && !_noCycles)
+            views.push(cycleFile);
         if (hasPowerNow !== false)
             views.push(powerFile);
         if (hasPowerNow !== true)
@@ -60,7 +71,11 @@ QtObject {
             finished(_files);
     }
 
-    onDirectoryChanged: hasPowerNow = null
+    onDirectoryChanged: {
+        hasPowerNow = null;
+        _noTemp = false;
+        _noCycles = false;
+    }
 
     readonly property FileView powerFile: FileView {
         path: root.directory ? `${root.directory}/power_now` : ""
@@ -88,5 +103,25 @@ QtObject {
         printErrors: false
         onLoaded: root._answer("status", text())
         onLoadFailed: root._answer("status", null)
+    }
+
+    readonly property FileView tempFile: FileView {
+        path: root.directory ? `${root.directory}/temp` : ""
+        printErrors: false
+        onLoaded: root._answer("temp", text())
+        onLoadFailed: {
+            root._noTemp = true;
+            root._answer("temp", null);
+        }
+    }
+
+    readonly property FileView cycleFile: FileView {
+        path: root.directory ? `${root.directory}/cycle_count` : ""
+        printErrors: false
+        onLoaded: root._answer("cycleCount", text())
+        onLoadFailed: {
+            root._noCycles = true;
+            root._answer("cycleCount", null);
+        }
     }
 }
