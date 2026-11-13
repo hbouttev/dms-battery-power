@@ -27,9 +27,9 @@ QtObject {
 
     function heroTitle(sample, shownWatts) {
         if (!sample.available)
-            return I18n.trFor("batteryPowerUsage", "No reading");
+            return I18n.trFor("batteryPower", "No reading");
         if (sample.direction === "idle")
-            return I18n.trFor("batteryPowerUsage", "Plugged in");
+            return I18n.trFor("batteryPower", "Plugged in");
         return watts(shownWatts);
     }
 
@@ -38,13 +38,13 @@ QtObject {
         switch (sample.direction) {
         case "discharging":
             // Above a charge limit, the laptop runs on its battery although plugged in.
-            return pluggedIn ? I18n.trFor("batteryPowerUsage", "Drawn from the battery, though plugged in") : I18n.trFor("batteryPowerUsage", "Drawn from the battery");
+            return pluggedIn ? I18n.trFor("batteryPower", "Drawn from the battery, though plugged in") : I18n.trFor("batteryPower", "Drawn from the battery");
         case "charging":
-            return I18n.trFor("batteryPowerUsage", "Going into the battery");
+            return I18n.trFor("batteryPower", "Going into the battery");
         case "idle":
-            return I18n.trFor("batteryPowerUsage", "No power through the battery");
+            return I18n.trFor("batteryPower", "No power through the battery");
         }
-        return I18n.trFor("batteryPowerUsage", "The battery's power cannot be read");
+        return I18n.trFor("batteryPower", "The battery's power cannot be read");
     }
 
     // The chart starts at the last plug or unplug when the history has it, otherwise at the
@@ -54,44 +54,44 @@ QtObject {
             return "";
         const time = new Date(stats.since).toLocaleTimeString(I18n.locale(), SettingsData.use24HourClock !== false ? "HH:mm" : "h:mm AP");
         if (stats.switched)
-            return stats.direction === "charging" ? I18n.trFor("batteryPowerUsage", "Charging since %1").arg(time) : I18n.trFor("batteryPowerUsage", "On battery since %1").arg(time);
+            return stats.direction === "charging" ? I18n.trFor("batteryPower", "Charging since %1").arg(time) : I18n.trFor("batteryPower", "On battery since %1").arg(time);
         if (stats.times[stats.times.length - 1] - stats.since >= P.HISTORY_WINDOW_MS - 60 * 1000)
-            return I18n.trFor("batteryPowerUsage", "Last 10 minutes");
-        return I18n.trFor("batteryPowerUsage", "Since %1").arg(time);
+            return I18n.trFor("batteryPower", "Last 10 minutes");
+        return I18n.trFor("batteryPower", "Since %1").arg(time);
     }
 
     function sourceDescription(daemon) {
         if (!daemon || daemon.source === "")
-            return I18n.trFor("batteryPowerUsage", "Waiting for the first reading");
+            return I18n.trFor("batteryPower", "Waiting for the first reading");
         if (daemon.source === "upower")
-            return I18n.trFor("batteryPowerUsage", "From UPower's charge rate, which updates about every 30 seconds: the battery's sysfs files cannot be read.");
-        const parts = daemon.readings.map(r => r.method === "power" ? I18n.trFor("batteryPowerUsage", "%1: power_now").arg(r.name) : I18n.trFor("batteryPowerUsage", "%1: current_now × voltage_now").arg(r.name));
-        return I18n.trFor("batteryPowerUsage", "Read every %1 s from sysfs (%2)").arg(daemon.intervalSeconds).arg(parts.join(", "));
+            return I18n.trFor("batteryPower", "From UPower's charge rate, which updates about every 30 seconds: the battery's sysfs files cannot be read.");
+        const parts = daemon.readings.map(r => r.method === "power" ? I18n.trFor("batteryPower", "%1: power_now").arg(r.name) : I18n.trFor("batteryPower", "%1: current_now × voltage_now").arg(r.name));
+        return I18n.trFor("batteryPower", "Read every %1 s from sysfs (%2)").arg(daemon.intervalSeconds).arg(parts.join(", "));
     }
 
     readonly property var clickOptions: [
         {
-            label: I18n.trFor("batteryPowerUsage", "Open the power panel"),
+            label: I18n.trFor("batteryPower", "Open the power panel"),
             value: "panel"
         },
         {
-            label: I18n.trFor("batteryPowerUsage", "Open DMS's battery popout"),
+            label: I18n.trFor("batteryPower", "Open DMS's battery popout"),
             value: "battery"
         },
         {
-            label: I18n.trFor("batteryPowerUsage", "Switch the power profile"),
+            label: I18n.trFor("batteryPower", "Switch the power profile"),
             value: "profile"
         },
         {
-            label: I18n.trFor("batteryPowerUsage", "Open the process list"),
+            label: I18n.trFor("batteryPower", "Open the process list"),
             value: "processes"
         },
         {
-            label: I18n.trFor("batteryPowerUsage", "Open these settings"),
+            label: I18n.trFor("batteryPower", "Open these settings"),
             value: "settings"
         },
         {
-            label: I18n.trFor("batteryPowerUsage", "Do nothing"),
+            label: I18n.trFor("batteryPower", "Do nothing"),
             value: "none"
         }
     ]

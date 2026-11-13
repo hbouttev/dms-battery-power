@@ -216,7 +216,7 @@ PluginComponent {
     // Same as a right click on DMS's battery pill.
     function cycleProfile() {
         if (!PowerProfileWatcher.available) {
-            ToastService.showError(I18n.trFor("batteryPowerUsage", "power-profiles-daemon not available"));
+            ToastService.showError(I18n.trFor("batteryPower", "power-profiles-daemon not available"));
             return;
         }
         PowerProfileWatcher.cycleProfile();

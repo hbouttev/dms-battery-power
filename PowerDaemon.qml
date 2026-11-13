@@ -168,9 +168,9 @@ PluginComponent {
         if (from !== _loggedSource) {
             _loggedSource = from;
             if (from === "upower")
-                console.warn(`batteryPowerUsage: cannot read ${readerKey.replace(/\n/g, ", ") || "any battery"} from sysfs, using UPower's charge rate`);
+                console.warn(`batteryPower: cannot read ${readerKey.replace(/\n/g, ", ") || "any battery"} from sysfs, using UPower's charge rate`);
             else
-                console.info(`batteryPowerUsage: reading ${batteries.map(b => `${b.name} (${b.method === "power" ? "power_now" : "current_now × voltage_now"})`).join(", ")}`);
+                console.info(`batteryPower: reading ${batteries.map(b => `${b.name} (${b.method === "power" ? "power_now" : "current_now × voltage_now"})`).join(", ")}`);
         }
     }
 
@@ -228,7 +228,7 @@ PluginComponent {
     }
 
     IpcHandler {
-        target: "batteryPowerUsage"
+        target: "batteryPower"
 
         function status(): string {
             return root.statusJson();

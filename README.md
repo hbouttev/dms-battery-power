@@ -1,4 +1,4 @@
-# Battery Power Usage for DMS
+# Battery Power for DMS
 
 A [Dux Shell (DMS)](https://duxlabs.dev/docs/dms/) plugin that shows the laptop battery's live
 power in the bar: what the laptop draws from the battery, or what the charger puts into it.
@@ -38,14 +38,14 @@ Tested on a Framework Laptop 13 with CachyOS and DMS 2.1.2.
 
 ## Installation
 
-From DMS: Settings → Plugins → browse → *Battery Power Usage*. Or by hand:
+From DMS: Settings → Plugins → browse → *Battery Power*. Or by hand:
 
 ```sh
-git clone https://github.com/hbouttev/dms-battery-power-usage \
-    ~/.config/dms/plugins/batteryPowerUsage
+git clone https://github.com/hbouttev/dms-battery-power \
+    ~/.config/dms/plugins/batteryPower
 ```
 
-then enable it in Settings → Plugins, and add the *Battery Power Usage* widget to a bar
+then enable it in Settings → Plugins, and add the *Battery Power* widget to a bar
 (Settings → Bar widgets).
 
 ## The bar pill
@@ -103,9 +103,9 @@ the driver reports them; so are the voltage and current of batteries read from `
 ## IPC
 
 ```sh
-dms ipc call batteryPowerUsage status    # JSON: power, direction, voltage, current, source, per battery
-dms ipc call batteryPowerUsage watts     # the power shown in the bar, e.g. 5.21
-dms ipc call batteryPowerUsage refresh   # read now
+dms ipc call batteryPower status    # JSON: power, direction, voltage, current, source, per battery
+dms ipc call batteryPower watts     # the power shown in the bar, e.g. 5.21
+dms ipc call batteryPower refresh   # read now
 ```
 
 Values are only fresh while the plugin reads (see above); `status` says when it last did.
@@ -115,7 +115,7 @@ Values are only fresh while the plugin reads (see above); `status` says when it 
 ```sh
 node tests/run.mjs          # logic tests
 node tests/typecheck.mjs    # JSDoc types (TypeScript through npx)
-dms ipc call plugins reload batteryPowerUsage
+dms ipc call plugins reload batteryPower
 ```
 
 [`logic/Power.js`](logic/Power.js) holds the pure logic (parsing, combining batteries,

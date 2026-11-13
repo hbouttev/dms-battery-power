@@ -57,16 +57,16 @@ Column {
     readonly property var mainTiles: {
         const values = [];
         if (stats && stats.count >= 2) {
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Average"), texts.watts(stats.average), "equalizer"));
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Peak"), texts.watts(stats.peak), "arrow_upward"));
+            values.push(tileData(I18n.trFor("batteryPower", "Average"), texts.watts(stats.average), "equalizer"));
+            values.push(tileData(I18n.trFor("batteryPower", "Peak"), texts.watts(stats.peak), "arrow_upward"));
         }
         if (!withBattery || !BatteryService.batteryAvailable)
             return values;
         const health = parseInt(BatteryService.batteryHealth);
         if (isFinite(health) && health > 0)
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Health"), `${health}%`, "ecg_heart", health / 100, health < 80));
+            values.push(tileData(I18n.trFor("batteryPower", "Health"), `${health}%`, "ecg_heart", health / 100, health < 80));
         if (BatteryService.batteryCapacity > 0)
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Capacity"), texts.number(BatteryService.batteryCapacity, 1, "Wh"), "battery_full"));
+            values.push(tileData(I18n.trFor("batteryPower", "Capacity"), texts.number(BatteryService.batteryCapacity, 1, "Wh"), "battery_full"));
         return values;
     }
 
@@ -76,13 +76,13 @@ Column {
         const volts = sample.volts ?? singleDetails?.volts ?? null;
         const amps = sample.amps ?? singleDetails?.amps ?? null;
         if (volts !== null)
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Voltage"), texts.number(volts, 2, "V"), "electric_meter"));
+            values.push(tileData(I18n.trFor("batteryPower", "Voltage"), texts.number(volts, 2, "V"), "electric_meter"));
         if (amps !== null && sample.direction !== "idle")
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Current"), texts.number(amps, 2, "A"), "electrical_services"));
+            values.push(tileData(I18n.trFor("batteryPower", "Current"), texts.number(amps, 2, "A"), "electrical_services"));
         if (withBattery && singleDetails && singleDetails.celsius !== null)
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Temperature"), `${Math.round(singleDetails.celsius)} °C`, "device_thermostat"));
+            values.push(tileData(I18n.trFor("batteryPower", "Temperature"), `${Math.round(singleDetails.celsius)} °C`, "device_thermostat"));
         if (withBattery && singleDetails && singleDetails.cycles !== null)
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Cycles"), String(singleDetails.cycles), "autorenew"));
+            values.push(tileData(I18n.trFor("batteryPower", "Cycles"), String(singleDetails.cycles), "autorenew"));
         return values;
     }
 
@@ -91,9 +91,9 @@ Column {
             return "";
         switch (PowerProfiles.degradationReason) {
         case PerformanceDegradationReason.LapDetected:
-            return I18n.trFor("batteryPowerUsage", "Performance is reduced: the laptop is on a lap.");
+            return I18n.trFor("batteryPower", "Performance is reduced: the laptop is on a lap.");
         case PerformanceDegradationReason.HighTemperature:
-            return I18n.trFor("batteryPowerUsage", "Performance is reduced: the laptop is too hot.");
+            return I18n.trFor("batteryPower", "Performance is reduced: the laptop is too hot.");
         }
         return "";
     }
@@ -127,26 +127,26 @@ Column {
         const reading = readingFor(device.nativePath);
         if (reading && reading.watts !== null)
             values.push({
-                label: I18n.trFor("batteryPowerUsage", "Power"),
+                label: I18n.trFor("batteryPower", "Power"),
                 value: texts.watts(reading.watts),
                 color: Theme.onSurface
             });
         if (device.healthSupported && device.healthPercentage > 0)
             values.push({
-                label: I18n.trFor("batteryPowerUsage", "Health"),
+                label: I18n.trFor("batteryPower", "Health"),
                 value: `${Math.round(device.healthPercentage)}%`,
                 color: device.healthPercentage < 80 ? Theme.error : Theme.onSurface
             });
         if (device.energyCapacity > 0)
             values.push({
-                label: I18n.trFor("batteryPowerUsage", "Capacity"),
+                label: I18n.trFor("batteryPower", "Capacity"),
                 value: texts.number(device.energyCapacity, 1, "Wh"),
                 color: Theme.onSurface
             });
         const time = deviceTime(device);
         if (time)
             values.push({
-                label: device.state === UPowerDeviceState.Charging ? I18n.trFor("batteryPowerUsage", "To full") : I18n.trFor("batteryPowerUsage", "Left"),
+                label: device.state === UPowerDeviceState.Charging ? I18n.trFor("batteryPower", "To full") : I18n.trFor("batteryPower", "Left"),
                 value: time,
                 color: Theme.onSurface
             });
@@ -252,7 +252,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: typeof root.openSettings === "function"
                 iconName: "settings"
-                tooltipText: I18n.trFor("batteryPowerUsage", "Plugin settings")
+                tooltipText: I18n.trFor("batteryPower", "Plugin settings")
                 Accessible.name: tooltipText
                 onClicked: root.openSettings()
             }
@@ -307,7 +307,7 @@ Column {
         anchors.right: parent.right
         visible: root.detailTiles.length > 0
         variant: "text"
-        text: expanded ? I18n.trFor("batteryPowerUsage", "Hide details") : I18n.trFor("batteryPowerUsage", "Details")
+        text: expanded ? I18n.trFor("batteryPower", "Hide details") : I18n.trFor("batteryPower", "Details")
         iconName: expanded ? "expand_less" : "expand_more"
         Accessible.name: text
         onClicked: {
@@ -378,7 +378,7 @@ Column {
 
             StyledText {
                 width: parent.width
-                text: I18n.trFor("batteryPowerUsage", "Power profile")
+                text: I18n.trFor("batteryPower", "Power profile")
                 font.pixelSize: Theme.fontSizeSmall
                 font.weight: Theme.fontWeightMedium
                 color: Theme.primary
@@ -398,7 +398,7 @@ Column {
                 currentIndex: profiles.indexOf(PowerProfileWatcher.currentProfile)
                 onSelectionChanged: (index, selected) => {
                     if (selected && !PowerProfileWatcher.applyProfile(profiles[index]))
-                        ToastService.showError(I18n.trFor("batteryPowerUsage", "Failed to set power profile"));
+                        ToastService.showError(I18n.trFor("batteryPower", "Failed to set power profile"));
                 }
             }
         }
@@ -473,7 +473,7 @@ Column {
     DCollapsibleSection {
         width: parent.width
         visible: root.withBattery && root.multipleBatteries
-        title: I18n.trFor("batteryPowerUsage", "Individual batteries")
+        title: I18n.trFor("batteryPower", "Individual batteries")
 
         Column {
             width: parent.width
@@ -505,7 +505,7 @@ Column {
 
                                 StyledText {
                                     width: parent.width
-                                    text: deviceCard.modelData.model || I18n.trFor("batteryPowerUsage", "Battery %1").arg(deviceCard.index + 1)
+                                    text: deviceCard.modelData.model || I18n.trFor("batteryPower", "Battery %1").arg(deviceCard.index + 1)
                                     font.pixelSize: Theme.fontSizeMedium
                                     font.weight: Theme.fontWeightMedium
                                     color: Theme.onSurface
@@ -585,7 +585,7 @@ Column {
 
         DButton {
             visible: typeof root.openProcesses === "function"
-            text: I18n.trFor("batteryPowerUsage", "Processes")
+            text: I18n.trFor("batteryPower", "Processes")
             iconName: "list_alt"
             variant: "tonal"
             onClicked: root.openProcesses()
@@ -594,7 +594,7 @@ Column {
         // With the battery details, DMS's battery popout has nothing more: offer its settings.
         DButton {
             visible: root.withBattery ? typeof root.openBatterySettings === "function" : typeof root.openBattery === "function"
-            text: root.withBattery ? I18n.trFor("batteryPowerUsage", "Battery settings") : I18n.trFor("batteryPowerUsage", "Battery")
+            text: root.withBattery ? I18n.trFor("batteryPower", "Battery settings") : I18n.trFor("batteryPower", "Battery")
             iconName: root.withBattery ? "settings" : "battery_full"
             variant: "tonal"
             onClicked: root.withBattery ? root.openBatterySettings() : root.openBattery()
