@@ -262,6 +262,19 @@ PluginSettings {
         defaultValue: false
     }
 
+    // ---- Power panel --------------------------------------------------------------------
+
+    SectionHeader {
+        text: I18n.trFor("batteryPowerUsage", "Power panel")
+    }
+
+    ToggleSetting {
+        settingKey: "showChart"
+        label: I18n.trFor("batteryPowerUsage", "Show the chart")
+        description: I18n.trFor("batteryPowerUsage", "The power over the last 10 minutes, or since the last plug or unplug.")
+        defaultValue: true
+    }
+
     // ---- Clicks ---------------------------------------------------------------------------
 
     SectionHeader {

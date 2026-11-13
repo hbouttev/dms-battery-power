@@ -12,6 +12,7 @@ Column {
 
     property var daemon: null
     property bool active: false
+    property bool showChart: true
     property var openSettings: null
     property var openBattery: null
     property var openProcesses: null
@@ -147,7 +148,7 @@ Column {
         width: parent.width
         height: chartColumn.implicitHeight + pad * 2
         restRadius: Theme.cornerRadiusL
-        visible: root.stats !== null && root.stats.count >= 2
+        visible: root.showChart && root.stats !== null && root.stats.count >= 2
 
         Column {
             id: chartColumn

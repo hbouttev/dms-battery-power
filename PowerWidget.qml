@@ -37,6 +37,7 @@ PluginComponent {
     readonly property string signMode: P.normalizeSignMode(pluginData.signs)
     readonly property bool hideWhileCharging: pluginData.whenCharging === "hide"
     readonly property bool stableWidth: pluginData.stableWidth !== false
+    readonly property bool showChart: pluginData.showChart !== false
 
     readonly property string batteryStyle: P.normalizeBatteryStyle(pluginData.batteryStyle)
     readonly property bool percentOnlyOnBattery: pluginData.percentOnlyOnBattery === true
@@ -266,6 +267,7 @@ PluginComponent {
                 width: parent.width
                 daemon: root.daemon
                 active: root.interactionActive
+                showChart: root.showChart
                 openSettings: () => root.openSettings()
                 openBattery: () => {
                     popout.closePopout?.();

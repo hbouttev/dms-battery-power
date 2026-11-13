@@ -73,6 +73,7 @@ flows through it, so there is nothing to show.
 | Fixed width | On | Keeps the room of two digits, so the pill keeps its width between 0 and 99 W. |
 | Battery style | Hidden | Icon, Solid, Outline, Circle or Duo: DMS's own battery meter. |
 | Show percentage, Only on battery, Show remaining time, Only on battery | On, off, off, off | As in DMS's battery widget. |
+| Show the chart | On | The power panel's chart of the last 10 minutes. |
 | Click | Open the power panel | Or DMS's battery popout, switch the power profile, the process list, these settings, or nothing. |
 | Right click | Switch the power profile | Same choices. Switching cycles through the profiles, like a right click on DMS's battery widget. |
 | Scroll to change brightness | Off | Like scrolling on DMS's battery widget. |
