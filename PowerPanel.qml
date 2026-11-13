@@ -564,10 +564,11 @@ Column {
 
     // ---- Notes and links -----------------------------------------------------------------
 
+    // Only when the reading is not what the plugin is for: UPower's slow rate.
     StyledText {
         width: parent.width
-        visible: root.charging || (root.daemon !== null && root.daemon.source === "upower")
-        text: root.charging ? I18n.trFor("batteryPowerUsage", "While charging, this is the power stored in the battery, not what the laptop uses.") : root.texts.sourceDescription(root.daemon)
+        visible: root.daemon !== null && root.daemon.source === "upower"
+        text: root.texts.sourceDescription(root.daemon)
         font.pixelSize: Theme.fontSizeSmall
         color: Theme.onSurfaceVariant
         wrapMode: Text.WordWrap
