@@ -98,7 +98,7 @@ later instead of waiting for the next tick.
 The popout's chart covers the last 10 minutes, or the time since the last plug or unplug. The
 readings pause with the pill, so the chart starts again after a pause. The battery's
 temperature and charge cycles are read only while the popout shows its details, and only when
-the driver reports them. *Details* stays open or closed as you leave it.
+the driver reports them; so are the voltage and current of batteries read from `power_now`. *Details* stays open or closed as you leave it.
 
 ## IPC
 

@@ -9,8 +9,9 @@ import "logic/Power.js" as P
 // The first read probes power_now. Batteries that have it are read from power_now and
 // status only; the others from current_now, voltage_now and status.
 //
-// readDetails() reads temp and cycle_count apart, for the popout, and stops asking for those
-// the driver lacks.
+// readDetails() reads temp and cycle_count apart, for the popout's details, and stops asking
+// for those the driver lacks. For batteries read from power_now, it also reads voltage_now and
+// current_now, which the regular reads skip.
 QtObject {
     id: root
 
@@ -79,13 +80,17 @@ QtObject {
         _detailsStalled = 0;
         _details = {
             temp: null,
-            cycleCount: null
+            cycleCount: null,
+            voltageNow: null,
+            currentNow: null
         };
         const views = [];
         if (!_noTemp)
             views.push(tempFile);
         if (!_noCycles)
             views.push(cycleFile);
+        if (hasPowerNow === true)
+            views.push(detailVoltageFile, detailCurrentFile);
         if (views.length === 0) {
             detailsRead(_details);
             return;
@@ -135,6 +140,21 @@ QtObject {
         printErrors: false
         onLoaded: root._answer("status", text())
         onLoadFailed: root._answer("status", null)
+    }
+
+    // Apart from voltageFile and currentFile, so a details read never answers a regular one.
+    readonly property FileView detailVoltageFile: FileView {
+        path: root.directory ? `${root.directory}/voltage_now` : ""
+        printErrors: false
+        onLoaded: root._answerDetail("voltageNow", text())
+        onLoadFailed: root._answerDetail("voltageNow", null)
+    }
+
+    readonly property FileView detailCurrentFile: FileView {
+        path: root.directory ? `${root.directory}/current_now` : ""
+        printErrors: false
+        onLoaded: root._answerDetail("currentNow", text())
+        onLoadFailed: root._answerDetail("currentNow", null)
     }
 
     readonly property FileView tempFile: FileView {

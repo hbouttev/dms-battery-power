@@ -72,10 +72,13 @@ Column {
 
     readonly property var detailTiles: {
         const values = [];
-        if (sample.volts !== null)
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Voltage"), texts.number(sample.volts, 2, "V"), "electric_meter"));
-        if (sample.amps !== null && sample.direction !== "idle")
-            values.push(tileData(I18n.trFor("batteryPowerUsage", "Current"), texts.number(sample.amps, 2, "A"), "electrical_services"));
+        // Batteries read from power_now get these from the details read only.
+        const volts = sample.volts ?? singleDetails?.volts ?? null;
+        const amps = sample.amps ?? singleDetails?.amps ?? null;
+        if (volts !== null)
+            values.push(tileData(I18n.trFor("batteryPowerUsage", "Voltage"), texts.number(volts, 2, "V"), "electric_meter"));
+        if (amps !== null && sample.direction !== "idle")
+            values.push(tileData(I18n.trFor("batteryPowerUsage", "Current"), texts.number(amps, 2, "A"), "electrical_services"));
         if (withBattery && singleDetails && singleDetails.celsius !== null)
             values.push(tileData(I18n.trFor("batteryPowerUsage", "Temperature"), `${Math.round(singleDetails.celsius)} °C`, "device_thermostat"));
         if (withBattery && singleDetails && singleDetails.cycles !== null)
@@ -151,10 +154,10 @@ Column {
     }
 
     // While open with the battery: other devices' batteries, which BatteryService lists only
-    // while referenced. With the details expanded too: each battery's temperature and cycles,
-    // which the daemon reads only while asked.
+    // while referenced. While open with the details expanded: what the daemon reads only when
+    // asked (temperature, cycles, and the voltage and current of power_now batteries).
     readonly property bool wantsDevices: active && withBattery
-    readonly property bool wantsDetails: wantsDevices && detailsButton.expanded
+    readonly property bool wantsDetails: active && detailsButton.expanded
     readonly property string detailsKey: `panel-${Math.random().toString(36).slice(2)}`
     property bool _refHeld: false
 

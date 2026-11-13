@@ -264,12 +264,16 @@ function readBattery(name, files, pluggedIn) {
  * @typedef {object} DetailFiles
  * @property {string | null} temp       temp, in tenths of a degree Celsius
  * @property {string | null} cycleCount cycle_count
+ * @property {string | null} [voltageNow] voltage_now, in µV (batteries read from power_now)
+ * @property {string | null} [currentNow] current_now, in µA (batteries read from power_now)
  */
 
 /**
  * @typedef {object} BatteryDetails
  * @property {number | null} celsius temperature, when the driver reports it
  * @property {number | null} cycles  charge cycles, when the driver counts them
+ * @property {number | null} volts   for batteries whose regular reads skip it
+ * @property {number | null} amps    for batteries whose regular reads skip it
  */
 
 /**
@@ -281,9 +285,13 @@ function readBattery(name, files, pluggedIn) {
 function readDetails(files) {
     const tenths = parseInteger(files.temp);
     const cycles = parseInteger(files.cycleCount);
+    const microVolts = parseInteger(files.voltageNow);
+    const microAmps = parseInteger(files.currentNow);
     return {
         celsius: tenths !== null && tenths !== 0 && Math.abs(tenths) < 1500 ? tenths / 10 : null,
-        cycles: cycles !== null && cycles > 0 ? cycles : null
+        cycles: cycles !== null && cycles > 0 ? cycles : null,
+        volts: microVolts !== null ? Math.abs(microVolts) / 1e6 : null,
+        amps: microAmps !== null ? Math.abs(microAmps) / 1e6 : null
     };
 }
 

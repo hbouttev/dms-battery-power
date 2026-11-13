@@ -88,8 +88,12 @@ test("reads the temperature and cycle count when present", () => {
     const d = P.readDetails({ temp: "312\n", cycleCount: "87\n" });
     close(d.celsius, 31.2);
     assert.equal(d.cycles, 87);
-    assert.deepEqual(P.readDetails({ temp: "0", cycleCount: "0" }), { celsius: null, cycles: null });
-    assert.deepEqual(P.readDetails({ temp: null, cycleCount: null }), { celsius: null, cycles: null });
+    const none = { celsius: null, cycles: null, volts: null, amps: null };
+    assert.deepEqual(P.readDetails({ temp: "0", cycleCount: "0" }), none);
+    assert.deepEqual(P.readDetails({ temp: null, cycleCount: null }), none);
+    const electrical = P.readDetails({ temp: null, cycleCount: null, voltageNow: "12500000", currentNow: "-700000" });
+    close(electrical.volts, 12.5);
+    close(electrical.amps, 0.7);
 });
 
 test("marks a battery without readings unreadable", () => {
