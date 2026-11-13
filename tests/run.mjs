@@ -1,0 +1,228 @@
+// Tests for logic/Power.js. Run: node tests/run.mjs
+// The logic file is a QML ".pragma library" script; it is loaded here without QML.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const src = readFileSync(join(root, "logic/Power.js"), "utf8").replace(/^\.pragma library\s*$/m, "");
+const names = [...src.matchAll(/^(?:function|const|let|var)\s+([A-Za-z_]\w*)/gm)].map(m => m[1]);
+const P = new Function(`${src}\nreturn { ${names.join(", ")} };`)();
+
+let failed = 0;
+function test(name, fn) {
+    try {
+        fn();
+        console.log("ok  ", name);
+    } catch (e) {
+        failed++;
+        console.log("FAIL", name);
+        console.log(e.stack);
+    }
+}
+
+const files = (over = {}) => ({ powerNow: null, currentNow: null, voltageNow: null, status: null, ...over });
+const close = (actual, expected, eps = 1e-9) => assert.ok(Math.abs(actual - expected) < eps, `${actual} != ${expected}`);
+
+// ---- Settings ---------------------------------------------------------------------
+
+test("normalizes settings", () => {
+    assert.equal(P.normalizeInterval(undefined), 5);
+    assert.equal(P.normalizeInterval("abc"), 5);
+    assert.equal(P.normalizeInterval(0), 1);
+    assert.equal(P.normalizeInterval(2.4), 2);
+    assert.equal(P.normalizeInterval(120), 30);
+    assert.equal(P.normalizeAverage("6"), 6);
+    assert.equal(P.normalizeAverage("5"), 1);
+    assert.equal(P.normalizeClick("battery", "panel"), "battery");
+    assert.equal(P.normalizeClick("rm -rf", "panel"), "panel");
+    assert.equal(P.normalizeBatteryStyle("ring"), "ring");
+    assert.equal(P.normalizeBatteryStyle(undefined), "none");
+    assert.equal(P.normalizeDecimals(2), "2");
+    assert.equal(P.normalizeDecimals("3"), "auto");
+    assert.equal(P.normalizeSignMode("both"), "both");
+    assert.equal(P.normalizeSignMode(""), "charging");
+});
+
+// ---- sysfs ------------------------------------------------------------------------
+
+test("maps UPower native paths to sysfs directories", () => {
+    assert.equal(P.supplyDirectory("BAT0"), "/sys/class/power_supply/BAT0");
+    assert.equal(P.supplyDirectory("macsmc-battery"), "/sys/class/power_supply/macsmc-battery");
+    assert.equal(P.supplyDirectory("/sys/devices/LNXSYSTM:00/PNP0C0A:00/power_supply/BAT0/"), "/sys/devices/LNXSYSTM:00/PNP0C0A:00/power_supply/BAT0");
+    for (const bad of ["", "..", "../etc", "/etc/passwd", "/sys/../etc", "BAT0; rm", null, 42])
+        assert.equal(P.supplyDirectory(bad), "", String(bad));
+});
+
+test("parses sysfs integers", () => {
+    assert.equal(P.parseInteger("306000\n"), 306000);
+    assert.equal(P.parseInteger("-1500000"), -1500000);
+    assert.equal(P.parseInteger(""), null);
+    assert.equal(P.parseInteger("12.5"), null);
+    assert.equal(P.parseInteger(null), null);
+});
+
+test("reads power_now when the driver has it", () => {
+    const r = P.readBattery("BAT0", files({ powerNow: "8400000\n", currentNow: "1000000", voltageNow: "12000000", status: "Discharging\n" }), false);
+    assert.equal(r.method, "power");
+    close(r.watts, 8.4);
+    close(r.volts, 12);
+    close(r.amps, 1);
+    assert.equal(r.direction, "discharging");
+});
+
+test("multiplies current by the live voltage otherwise", () => {
+    // The values of a Framework Laptop 13 on battery; UPower would use the 15.64 V design voltage.
+    const r = P.readBattery("BAT1", files({ currentNow: "306000\n", voltageNow: "15859000\n", status: "Discharging\n" }), false);
+    assert.equal(r.method, "current");
+    close(r.watts, 0.306 * 15.859);
+});
+
+test("ignores the sign drivers give the current", () => {
+    const r = P.readBattery("BAT0", files({ currentNow: "-2000000", voltageNow: "11000000", status: "Discharging" }), false);
+    close(r.watts, 22);
+});
+
+test("marks a battery without readings unreadable", () => {
+    const r = P.readBattery("BAT0", files({ status: "Discharging" }), false);
+    assert.equal(r.watts, null);
+    assert.equal(r.method, "none");
+    assert.equal(P.readBattery("BAT0", files({ powerNow: "5000000000", status: "Charging" }), true).watts, null);
+});
+
+test("derives the direction from the status file", () => {
+    assert.equal(P.directionOf("Charging", 30, true), "charging");
+    assert.equal(P.directionOf("Charging", 0.01, true), "idle");
+    assert.equal(P.directionOf("Discharging", 0, true), "discharging");
+    assert.equal(P.directionOf("Not charging", 0.4, true), "idle");
+    assert.equal(P.directionOf("Full", 0, true), "idle");
+    assert.equal(P.directionOf("Unknown", 7, false), "discharging");
+    assert.equal(P.directionOf("Unknown", 7, true), "charging");
+    assert.equal(P.directionOf(null, 0, true), "idle");
+    assert.equal(P.directionOf("Unknown", null, true), "unknown");
+});
+
+test("combines batteries into a signed total", () => {
+    const a = P.readBattery("BAT0", files({ powerNow: "6000000", status: "Discharging" }), false);
+    const b = P.readBattery("BAT1", files({ powerNow: "2000000", status: "Discharging" }), false);
+    const s = P.combine([a, b]);
+    assert.equal(s.available, true);
+    assert.equal(s.direction, "discharging");
+    close(s.watts, 8);
+    close(s.signedWatts, -8);
+    assert.equal(s.volts, null);
+
+    const charging = P.combine([P.readBattery("BAT0", files({ powerNow: "45000000", status: "Charging" }), true)]);
+    assert.equal(charging.direction, "charging");
+    close(charging.signedWatts, 45);
+
+    const idle = P.combine([P.readBattery("BAT0", files({ currentNow: "0", voltageNow: "17000000", status: "Not charging" }), true)]);
+    assert.equal(idle.direction, "idle");
+    assert.equal(idle.watts, 0);
+    close(idle.volts, 17);
+});
+
+test("one unreadable battery makes the sample unavailable", () => {
+    const a = P.readBattery("BAT0", files({ powerNow: "6000000", status: "Discharging" }), false);
+    const b = P.readBattery("BAT1", files({ status: "Discharging" }), false);
+    assert.deepEqual(P.combine([a, b]), P.unavailableSample());
+    assert.equal(P.combine([]).available, false);
+});
+
+test("falls back to UPower's rate", () => {
+    assert.equal(P.sampleFromRate(-8.4, true, false).direction, "discharging");
+    close(P.sampleFromRate(-8.4, true, false).watts, 8.4);
+    assert.equal(P.sampleFromRate(30, true, true).direction, "charging");
+    assert.equal(P.sampleFromRate(0, true, true).direction, "idle");
+    assert.equal(P.sampleFromRate(0, true, false).direction, "discharging");
+    assert.equal(P.sampleFromRate(0, false, false).available, false);
+});
+
+// ---- History ----------------------------------------------------------------------
+
+const sample = (direction, watts) => ({ available: true, direction, watts, signedWatts: 0, volts: null, amps: null });
+
+test("keeps ten minutes of history", () => {
+    let h = [];
+    h = P.appendHistory(h, sample("discharging", 5), 0);
+    h = P.appendHistory(h, P.unavailableSample(), 1000);
+    h = P.appendHistory(h, sample("discharging", 7), 2000);
+    assert.equal(h.length, 2);
+    h = P.appendHistory(h, sample("discharging", 9), P.HISTORY_WINDOW_MS + 1500);
+    assert.deepEqual(h.map(p => p.watts), [7, 9]);
+});
+
+test("summarizes the latest run in one direction", () => {
+    let h = [];
+    h = P.appendHistory(h, sample("charging", 40), 0);
+    h = P.appendHistory(h, sample("discharging", 6), 5000);
+    h = P.appendHistory(h, sample("discharging", 10), 10000);
+    h = P.appendHistory(h, sample("discharging", 8), 15000);
+    const s = P.recentStats(h, 15000);
+    assert.equal(s.direction, "discharging");
+    assert.equal(s.count, 3);
+    close(s.average, 8);
+    assert.equal(s.peak, 10);
+    assert.equal(s.lowest, 6);
+    assert.equal(s.since, 5000);
+    assert.equal(s.switched, true);
+    assert.equal(P.recentStats(h.slice(1), 15000).switched, false);
+    assert.deepEqual(s.values, [6, 10, 8]);
+    assert.equal(P.recentStats(P.appendHistory(h, sample("idle", 0), 20000), 20000), null);
+    assert.equal(P.recentStats([], 0), null);
+});
+
+test("averages the last readings in the current direction", () => {
+    let h = [];
+    for (const [t, d, w] of [[0, "charging", 40], [1, "discharging", 6], [2, "discharging", 9], [3, "discharging", 12]])
+        h = P.appendHistory(h, sample(d, w), t);
+    close(P.averageOfLast(h, 1), 12);
+    close(P.averageOfLast(h, 2), 10.5);
+    close(P.averageOfLast(h, 6), 9);
+    assert.equal(P.averageOfLast([], 3), null);
+});
+
+// ---- Display ----------------------------------------------------------------------
+
+test("decides what the power part of the pill shows", () => {
+    assert.equal(P.powerSegment(sample("discharging", 8), true, false), "value");
+    assert.equal(P.powerSegment(sample("charging", 30), false, false), "value");
+    assert.equal(P.powerSegment(sample("charging", 30), true, false), "plug");
+    assert.equal(P.powerSegment(sample("charging", 30), true, true), "none");
+    assert.equal(P.powerSegment(sample("idle", 0), false, false), "plug");
+    assert.equal(P.powerSegment(sample("idle", 0), false, true), "none");
+    assert.equal(P.powerSegment(P.unavailableSample(), false, true), "unavailable");
+});
+
+test("formats watts", () => {
+    const f = (w, decimals, extra = {}) => P.formatWatts(w, { decimals, ...extra });
+    assert.equal(f(8.43, "auto"), "8.4W");
+    assert.equal(f(9.96, "auto"), "10W");
+    assert.equal(f(45.2, "auto"), "45W");
+    assert.equal(f(8.437, "2"), "8.44W");
+    assert.equal(f(8.437, "0"), "8W");
+    assert.equal(f(8.43, "1", { sign: "+", decimalPoint: ",", space: true }), "+8,4 W");
+    assert.equal(P.signFor("charging", "charging"), "+");
+    assert.equal(P.signFor("discharging", "charging"), "");
+    assert.equal(P.signFor("discharging", "both"), "−");
+    assert.equal(P.signFor("charging", "none"), "");
+});
+
+test("reserves two integer digits", () => {
+    assert.equal(P.reserveTwoDigits("8.4W"), "08.4W");
+    assert.equal(P.reserveTwoDigits("+8,44 W"), "+08,44 W");
+    assert.equal(P.reserveTwoDigits("45W"), "45W");
+    assert.equal(P.reserveTwoDigits("120W"), "120W");
+});
+
+test("formats durations for vertical bars", () => {
+    assert.equal(P.verticalDuration(2 * 3600 + 41 * 60 + 30), "02\n41");
+    assert.equal(P.verticalDuration(15 * 3600), "15\n00");
+});
+
+if (failed > 0) {
+    console.log(`\n${failed} test(s) failed`);
+    process.exit(1);
+}
+console.log("\nall tests passed");

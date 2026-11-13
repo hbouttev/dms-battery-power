@@ -1,0 +1,120 @@
+# Battery Power Usage for DMS
+
+A [Dux Shell (DMS)](https://duxlabs.dev/docs/dms/) plugin that shows the laptop battery's live
+power in the bar: what the laptop draws from the battery, or what the charger puts into it.
+
+- Read from the kernel every few seconds (5 by default, 1 to 30), with the battery's live
+  voltage.
+- Optionally shows the battery like DMS's battery widget (same styles, colors and options),
+  opens DMS's battery popout and switches the power profile, so one pill can replace both.
+- A popout with the recent power as a chart, its average and peak, the voltage and current, and
+  the power profile.
+
+<img src="assets/bar.png" width="250" alt="Two bar pills: a bolt and 4,9W, then a battery icon, 58%, a bolt and 5,4W">
+
+<img src="assets/popout.png" width="440" alt="The popout: a card saying 4.5 W drawn from the battery, 58%, discharging, 9h 14m; a chart of the power since 18:09; tiles with the average, peak, voltage and current; the power profile buttons; Processes and Battery buttons">
+
+## Why not DMS's own battery widget?
+
+DMS's battery widget can show the charge or discharge rate, from UPower. UPower refreshes that
+rate only about every 30 seconds, and for batteries that report a current but no power (many
+laptops, Framework ones among them), it multiplies the current by the battery's design voltage
+rather than the live one. On a Framework Laptop 13, that is 15.64 V instead of about 15.9 V,
+so the rate reads about 1.5% low.
+
+This plugin reads `power_now`, or `current_now` × `voltage_now`, and `status` from
+`/sys/class/power_supply/<battery>` itself, at the interval you choose. It finds the batteries
+through UPower, as DMS does, and falls back to UPower's rate when the sysfs files cannot be
+read.
+
+## Requirements
+
+- DMS 2.1.1 or later.
+- Linux, on a laptop with a battery. Nothing else to install.
+
+Tested on a Framework Laptop 13 with CachyOS and DMS 2.1.2.
+
+## Installation
+
+From DMS: Settings → Plugins → browse → *Battery Power Usage*. Or by hand:
+
+```sh
+git clone https://github.com/hbouttev/dms-battery-power-usage \
+    ~/.config/dms/plugins/batteryPowerUsage
+```
+
+then enable it in Settings → Plugins, and add the *Battery Power Usage* widget to a bar
+(Settings → Bar widgets).
+
+## The bar pill
+
+| State | Shows |
+| --- | --- |
+| On battery | A bolt and the power drawn, e.g. `5.2W` |
+| Charging | A filled bolt in the accent color and the charge rate, e.g. `+45W` (or nothing, see *While charging*) |
+| Plugged in, not charging | A plug, or nothing when the battery is shown |
+| No reading | A dimmed bolt and a dash |
+
+While charging, the number is the power going into the battery, not what the laptop uses: the
+charger powers the laptop directly. When the battery is full or held at a charge limit, nothing
+flows through it, so there is nothing to show.
+
+### Settings
+
+| Setting | Default | |
+| --- | --- | --- |
+| Read every | 5 s | From 1 to 30 seconds. |
+| Smoothing | Off | Show the average of the last 3, 6 or 12 readings. Plugging in or unplugging starts a new average. |
+| Battery | Automatic | Shown with several batteries. Automatic uses `DMS_PREFERRED_BATTERY` when it is set, as DMS does, otherwise adds them up. |
+| Show the bolt icon | On | |
+| Decimals | Automatic | One under 10 W and none above, like DMS's widget; or always 0, 1 or 2. |
+| Sign | + while charging | Or + charging and − discharging, like DMS's widget, or none. |
+| While charging | Show the charge rate | Or hide the power while charging. |
+| Fixed width | On | Keeps the room of two digits, so the pill keeps its width between 0 and 99 W. |
+| Battery style | Hidden | Icon, Solid, Outline, Circle or Duo: DMS's own battery meter. |
+| Show percentage, Only on battery, Show remaining time, Only on battery | On, off, off, off | As in DMS's battery widget. |
+| Click | Open the power panel | Or DMS's battery popout, switch the power profile, the process list, these settings, or nothing. |
+| Right click | Switch the power profile | Same choices. Switching cycles through the profiles, like a right click on DMS's battery widget. |
+| Scroll to change brightness | Off | Like scrolling on DMS's battery widget. |
+
+The battery's colors follow the bar's battery color setting (Theme or Level) and DMS's critical
+battery animation. Vertical bars show the number on one line, with at most one decimal, and the
+unit below.
+
+## When it reads
+
+Only while someone looks: a pill on a visible bar (an auto-hidden bar pauses it), its popout,
+or the settings page. It starts no process: the files are read in the shell, off its UI thread,
+with Quickshell's `FileView`. When the charger is plugged in or out, it reads again a moment
+later instead of waiting for the next tick.
+
+The popout's chart covers the last 10 minutes, or the time since the last plug or unplug. The
+readings pause with the pill, so the chart starts again after a pause.
+
+## IPC
+
+```sh
+dms ipc call batteryPowerUsage status    # JSON: power, direction, voltage, current, source, per battery
+dms ipc call batteryPowerUsage watts     # the power shown in the bar, e.g. 5.21
+dms ipc call batteryPowerUsage refresh   # read now
+```
+
+Values are only fresh while the plugin reads (see above); `status` says when it last did.
+
+## Development
+
+```sh
+node tests/run.mjs          # logic tests
+node tests/typecheck.mjs    # JSDoc types (TypeScript through npx)
+dms ipc call plugins reload batteryPowerUsage
+```
+
+[`logic/Power.js`](logic/Power.js) holds the pure logic (parsing, combining batteries,
+history, formatting), typed with JSDoc. `PowerDaemon.qml` owns the readings and their history,
+and reads each battery through `BatteryReader.qml`. `PowerWidget.qml` (bar pill),
+`PowerPanel.qml` (popout) and `PowerSettings.qml` only render it; `PowerTexts.qml` holds the
+wording.
+
+## License
+
+MIT
