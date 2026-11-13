@@ -34,10 +34,11 @@ QtObject {
     }
 
     // What the number means, for the popout and the settings page.
-    function directionLabel(sample) {
+    function directionLabel(sample, pluggedIn) {
         switch (sample.direction) {
         case "discharging":
-            return I18n.trFor("batteryPowerUsage", "Drawn from the battery");
+            // Above a charge limit, the laptop runs on its battery although plugged in.
+            return pluggedIn ? I18n.trFor("batteryPowerUsage", "Drawn from the battery, though plugged in") : I18n.trFor("batteryPowerUsage", "Drawn from the battery");
         case "charging":
             return I18n.trFor("batteryPowerUsage", "Going into the battery");
         case "idle":

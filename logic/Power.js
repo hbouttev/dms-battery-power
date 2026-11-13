@@ -449,17 +449,44 @@ function averageOfLast(history, count) {
 // ---- Display ----------------------------------------------------------------------
 
 /**
+ * What the power part of the pill shows. When there is no number, a plug says the charger is
+ * connected, unless the battery indicator already says so: DMS's battery icon shows the
+ * charger whenever it is plugged in, its meters show a bolt only while charging.
  * @param {Sample} sample
  * @param {boolean} hideWhileCharging
- * @param {boolean} batteryShown whether the pill also shows the battery indicator
+ * @param {"none" | "icon" | "meter"} battery the battery indicator shown beside it
  * @returns {PowerSegment}
  */
-function powerSegment(sample, hideWhileCharging, batteryShown) {
+function powerSegment(sample, hideWhileCharging, battery) {
     if (!sample.available)
         return "unavailable";
     if (sample.direction === "discharging" || (sample.direction === "charging" && !hideWhileCharging))
         return "value";
-    return batteryShown ? "none" : "plug";
+    if (sample.direction === "charging")
+        return battery === "none" ? "plug" : "none";
+    return battery === "icon" ? "none" : "plug";
+}
+
+/**
+ * Whether the charger is shown as a plug rather than a bolt: when nothing flows through the
+ * battery, and when the laptop runs on the battery although plugged in (above a charge limit).
+ * @param {Direction} direction
+ * @param {boolean} pluggedIn
+ * @returns {boolean}
+ */
+function usesPlugIcon(direction, pluggedIn) {
+    return direction === "idle" || (direction === "discharging" && pluggedIn);
+}
+
+/**
+ * Whether DMS's estimated time fits the live reading. DMS keeps its averaged rate when the
+ * charge stops at a limit, and would show a time while nothing flows.
+ * @param {Direction} direction
+ * @param {boolean} isCharging BatteryService.isCharging
+ * @returns {boolean}
+ */
+function showsTime(direction, isCharging) {
+    return isCharging ? direction === "charging" : direction === "discharging";
 }
 
 /**

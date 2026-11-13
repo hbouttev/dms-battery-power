@@ -52,7 +52,9 @@ PluginComponent {
     readonly property var sample: daemon ? daemon.sample : P.unavailableSample()
     readonly property real shownWatts: daemon ? daemon.displayWatts : NaN
     readonly property bool batteryShown: batteryStyle !== "none" && BatteryService.batteryAvailable
-    readonly property string segment: daemon && daemon.source === "" ? (batteryShown ? "none" : "plug") : P.powerSegment(sample, hideWhileCharging, batteryShown)
+    // What the battery indicator beside the power already says about the charger.
+    readonly property string batteryKind: !batteryShown ? "none" : batteryStyle === "icon" ? "icon" : "meter"
+    readonly property string segment: daemon && daemon.source === "" ? (batteryShown ? "none" : "plug") : P.powerSegment(sample, hideWhileCharging, batteryKind)
     readonly property string powerSign: P.signFor(sample.direction, signMode)
     readonly property string powerText: {
         if (segment === "unavailable")
@@ -80,11 +82,12 @@ PluginComponent {
         }).slice(0, -1)}\nW`;
     }
     readonly property bool powerIconShown: segment === "plug" || (segment !== "none" && showPowerIcon)
-    readonly property string powerIcon: segment === "plug" ? "power" : "bolt"
+    readonly property bool plugIcon: segment === "plug" || (segment === "value" && P.usesPlugIcon(sample.direction, BatteryService.isPluggedIn))
+    readonly property string powerIcon: plugIcon ? "power" : "bolt"
     readonly property color powerIconColor: {
         if (segment === "unavailable")
             return Theme.surfaceTextMedium;
-        if (sample.direction === "charging" || segment === "plug")
+        if (sample.direction === "charging" || plugIcon)
             return Theme.primary;
         return Theme.widgetIconColor;
     }
@@ -114,7 +117,7 @@ PluginComponent {
     readonly property string batteryTimeText: {
         if (!showTime || (timeOnlyOnBattery && BatteryService.isPluggedIn))
             return "";
-        const time = BatteryService.formatTimeRemaining();
+        const time = P.showsTime(sample.direction, BatteryService.isCharging) ? BatteryService.formatTimeRemaining() : "Unknown";
         return time !== "Unknown" ? time : "";
     }
     // The percentage sits inside the meter, except for the icon and duo styles.

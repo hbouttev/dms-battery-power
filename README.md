@@ -53,8 +53,9 @@ then enable it in Settings → Plugins, and add the *Battery Power Usage* widget
 | State | Shows |
 | --- | --- |
 | On battery | A bolt and the power drawn, e.g. `5.2W` |
+| Plugged in, on the battery | A plug and the power drawn: above a charge limit, the laptop runs on its battery until it gets back to the limit |
 | Charging | A filled bolt in the accent color and the charge rate, e.g. `+45W` (or nothing, see *While charging*) |
-| Plugged in, not charging | A plug, or nothing when the battery is shown |
+| Plugged in, not charging | A plug. With the *Icon* battery style, nothing: DMS's battery icon already shows the charger |
 | No reading | A dimmed bolt and a dash |
 
 While charging, the number is the power going into the battery, not what the laptop uses: the

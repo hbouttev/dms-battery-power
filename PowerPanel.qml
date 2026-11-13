@@ -32,6 +32,7 @@ Column {
     readonly property var stats: daemon ? daemon.stats : null
     readonly property real now: daemon ? daemon.updatedAt : 0
     readonly property bool charging: sample.direction === "charging"
+    readonly property bool plugIcon: P.usesPlugIcon(sample.direction, BatteryService.isPluggedIn)
     readonly property bool levelLow: BatteryService.isLowBattery && !BatteryService.isCharging
     readonly property color accent: charging ? Theme.tertiary : Theme.primary
     readonly property var readings: daemon ? daemon.readings : []
@@ -43,7 +44,7 @@ Column {
         if (!BatteryService.batteryAvailable)
             return "";
         const parts = [`${BatteryService.displayBatteryLevelText}%`, BatteryService.batteryStatus];
-        const time = BatteryService.formatTimeRemaining();
+        const time = P.showsTime(sample.direction, BatteryService.isCharging) ? BatteryService.formatTimeRemaining() : "Unknown";
         if (time !== "Unknown") {
             const until = BatteryService.formatEstimatedTime();
             parts.push(until ? `${time} (${until})` : time);
@@ -204,7 +205,7 @@ Column {
 
                 DIcon {
                     anchors.centerIn: parent
-                    name: root.sample.direction === "idle" ? "power" : "bolt"
+                    name: root.plugIcon ? "power" : "bolt"
                     filled: root.charging
                     size: Theme.iconSize
                     color: root.levelLow ? Theme.error : Theme.primary
@@ -226,7 +227,7 @@ Column {
 
                 StyledText {
                     width: parent.width
-                    text: root.texts.directionLabel(root.sample)
+                    text: root.texts.directionLabel(root.sample, BatteryService.isPluggedIn)
                     font.pixelSize: Theme.fontSizeSmall
                     font.weight: Theme.fontWeightMedium
                     color: root.accent

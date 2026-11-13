@@ -194,13 +194,31 @@ test("averages the last readings in the current direction", () => {
 // ---- Display ----------------------------------------------------------------------
 
 test("decides what the power part of the pill shows", () => {
-    assert.equal(P.powerSegment(sample("discharging", 8), true, false), "value");
-    assert.equal(P.powerSegment(sample("charging", 30), false, false), "value");
-    assert.equal(P.powerSegment(sample("charging", 30), true, false), "plug");
-    assert.equal(P.powerSegment(sample("charging", 30), true, true), "none");
-    assert.equal(P.powerSegment(sample("idle", 0), false, false), "plug");
-    assert.equal(P.powerSegment(sample("idle", 0), false, true), "none");
-    assert.equal(P.powerSegment(P.unavailableSample(), false, true), "unavailable");
+    assert.equal(P.powerSegment(sample("discharging", 8), true, "none"), "value");
+    assert.equal(P.powerSegment(sample("charging", 30), false, "none"), "value");
+    assert.equal(P.powerSegment(sample("charging", 30), true, "none"), "plug");
+    assert.equal(P.powerSegment(sample("charging", 30), true, "meter"), "none");
+    assert.equal(P.powerSegment(sample("idle", 0), false, "none"), "plug");
+    // DMS's battery icon shows the charger, its meters do not.
+    assert.equal(P.powerSegment(sample("idle", 0), false, "icon"), "none");
+    assert.equal(P.powerSegment(sample("idle", 0), false, "meter"), "plug");
+    assert.equal(P.powerSegment(P.unavailableSample(), false, "meter"), "unavailable");
+});
+
+test("shows a plug while plugged in", () => {
+    assert.equal(P.usesPlugIcon("idle", true), true);
+    assert.equal(P.usesPlugIcon("discharging", true), true);
+    assert.equal(P.usesPlugIcon("discharging", false), false);
+    assert.equal(P.usesPlugIcon("charging", true), false);
+});
+
+test("shows DMS's time only when it fits the reading", () => {
+    assert.equal(P.showsTime("charging", true), true);
+    assert.equal(P.showsTime("discharging", false), true);
+    // Stopped at a charge limit: DMS still has its charging rate.
+    assert.equal(P.showsTime("idle", false), false);
+    assert.equal(P.showsTime("idle", true), false);
+    assert.equal(P.showsTime("unknown", false), false);
 });
 
 test("formats watts", () => {
