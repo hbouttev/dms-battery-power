@@ -79,7 +79,9 @@ flows through it, so there is nothing to show.
 | Scroll to change brightness | Off | Like scrolling on DMS's battery widget. |
 
 The battery's colors follow the bar's battery color setting (Theme or Level) and DMS's critical
-battery animation. Vertical bars show the number on one line, with at most one decimal, and the
+battery animation. One difference: on bars that draw a background behind pills, DMS's battery
+pill turns its whole background red when critical, while this one pulses the battery only,
+since plugins cannot change their pill's background. Vertical bars show the number on one line, with at most one decimal, and the
 unit below.
 
 ## When it reads
@@ -115,6 +117,11 @@ history, formatting), typed with JSDoc. `PowerDaemon.qml` owns the readings and 
 and reads each battery through `BatteryReader.qml`. `PowerWidget.qml` (bar pill),
 `PowerPanel.qml` (popout) and `PowerSettings.qml` only render it; `PowerTexts.qml` holds the
 wording.
+
+The battery part of the pill draws DMS's own `BatteryMeter` with DMS's `BatteryService`, but
+the logic around it (which text goes where for each style, the colors, the critical pulse)
+follows DMS's `Modules/DBar/Widgets/Battery.qml`. After a DMS update, compare it with the
+battery part of `PowerWidget.qml`.
 
 ## License
 
