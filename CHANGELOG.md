@@ -18,8 +18,7 @@ and each has a git tag (`v1.0.0`).
 ### Changed
 
 - While plugged in, the pill shows a plug instead of a bolt, also when the laptop runs on its
-  battery above a charge limit. When nothing flows, the plug now shows beside the Solid,
-  Outline, Circle and Duo battery styles too, which only show a bolt while charging.
+  battery above a charge limit. When nothing flows, the plug now shows beside the battery too.
 
 ### Fixed
 

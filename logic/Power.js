@@ -458,21 +458,21 @@ function averageOfLast(history, count) {
 
 /**
  * What the power part of the pill shows. When there is no number, a plug says the charger is
- * connected, unless the battery indicator already says so: DMS's battery icon shows the
- * charger whenever it is plugged in, its meters show a bolt only while charging.
+ * connected, with every battery style. Only a hidden charge rate leaves nothing beside a
+ * battery, which shows the charge itself.
  * @param {Sample} sample
  * @param {boolean} hideWhileCharging
- * @param {"none" | "icon" | "meter"} battery the battery indicator shown beside it
+ * @param {boolean} batteryShown whether the pill also shows the battery indicator
  * @returns {PowerSegment}
  */
-function powerSegment(sample, hideWhileCharging, battery) {
+function powerSegment(sample, hideWhileCharging, batteryShown) {
     if (!sample.available)
         return "unavailable";
     if (sample.direction === "discharging" || (sample.direction === "charging" && !hideWhileCharging))
         return "value";
-    if (sample.direction === "charging")
-        return battery === "none" ? "plug" : "none";
-    return battery === "icon" ? "none" : "plug";
+    if (sample.direction === "charging" && batteryShown)
+        return "none";
+    return "plug";
 }
 
 /**
