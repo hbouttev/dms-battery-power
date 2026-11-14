@@ -259,6 +259,48 @@ test("splits the chart into lines", () => {
     assert.equal(P.chartPeak([]), 0);
 });
 
+test("draws charging and plugged-in stretches as bands", () => {
+    const p = (t, watts, direction) => ({ t, watts, direction });
+    const points = [p(0, 5, "discharging"), p(10, 40, "charging"), p(20, 42, "charging"), p(30, 0, "idle"), p(40, 0, "idle"), p(50, 6, "discharging"), p(200, 30, "charging")];
+    assert.deepEqual(P.chartBands(points, 20), [
+        { kind: "charging", start: 10, end: 30 },
+        { kind: "idle", start: 30, end: 50 },
+        { kind: "charging", start: 200, end: 200 }
+    ]);
+    // UPower records "pending charge" once: the band runs to the next point.
+    assert.deepEqual(P.chartBands([p(0, 5, "discharging"), p(30, 0, "idle"), p(1300, 3, "discharging")], 900, 43200), [{ kind: "idle", start: 30, end: 1300 }]);
+    assert.deepEqual(P.chartBands([p(0, 5, "discharging"), p(30, 0, "idle"), p(1300, 3, "discharging")], 900), [{ kind: "idle", start: 30, end: 30 }]);
+    // Without joining, the discharge after the charge does not start from the charge's value.
+    const lines = P.chartSegments(points, 20, false).filter(s => s.kind === "discharging");
+    assert.deepEqual(lines.map(s => s.values), [[5], [6]]);
+});
+
+test("clips the points to a window, reaching its edges", () => {
+    const p = (t, watts, direction) => ({ t, watts, direction });
+    const points = [p(0, 4, "discharging"), p(10, 8, "discharging"), p(20, 6, "discharging"), p(30, 40, "charging")];
+    const clipped = P.clipToRange(points, 5, 25, 15);
+    assert.deepEqual(clipped.map(q => q.t), [5, 10, 20, 25]);
+    close(clipped[0].watts, 6);
+    // Across a change of direction, the edge keeps the inside value.
+    assert.equal(clipped[3].watts, 6);
+    assert.equal(clipped[3].direction, "discharging");
+    // A window between two readings.
+    assert.deepEqual(P.clipToRange(points, 12, 18, 15).map(q => q.t), [12, 18]);
+    // Readings too far apart: nothing to join.
+    assert.deepEqual(P.clipToRange(points, 12, 18, 5), []);
+    // Unless the earlier one is plugged in, which UPower records once.
+    const idle = [p(0, 0, "idle"), p(100, 4, "discharging")];
+    assert.deepEqual(P.clipToRange(idle, 40, 60, 15, 1000).map(q => [q.t, q.watts, q.direction]), [[40, 0, "idle"], [60, 0, "idle"]]);
+    // Same direction on both sides: interpolated.
+    assert.deepEqual(P.clipToRange([p(0, 4, "discharging"), p(20, 8, "discharging")], 5, 15, 30).map(q => q.watts), [5, 7]);
+});
+
+test("merges a recent fetch of UPower's history", () => {
+    const p = (t) => ({ t, watts: t, direction: "discharging" });
+    assert.deepEqual(P.mergeHistory([p(0), p(10), p(20), p(30)], [p(25), p(35)], 5).map(q => q.t), [10, 20, 25, 35]);
+    assert.deepEqual(P.mergeHistory([p(0), p(10)], [], 5).map(q => q.t), [10]);
+});
+
 test("places the time axis labels on round local times", () => {
     assert.equal(P.timeTickStep(10 * 60000, 600, 50), 60000);
     assert.equal(P.timeTickStep(10 * 60000, 200, 50), 5 * 60000);

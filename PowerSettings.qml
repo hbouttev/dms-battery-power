@@ -58,25 +58,52 @@ PluginSettings {
 
     // ---- History ------------------------------------------------------------------------
 
-    // The last 10 minutes from the plugin's own readings, or the last hour or day from
-    // UPower's history, which is less precise but goes back further.
+    // The last 10 minutes from the plugin's own readings, or the past week from UPower's
+    // history, which is less precise: 2 hours at a time, moved with the arrows, by dragging
+    // or by scrolling sideways, as DMS's battery history.
     DCard {
         id: historyCard
 
-        // 0: the last 10 minutes, 1: the last hour, 2: the last 24 hours
+        // 0: the last 10 minutes, 1: the past week
         property int range: 0
-        readonly property bool fromUPower: range > 0
-        readonly property real spanMs: [P.HISTORY_WINDOW_MS, 3600000, 86400000][range]
-        readonly property real rangeEnd: {
+        readonly property bool fromUPower: range === 1
+        readonly property real windowMs: fromUPower ? 2 * 3600000 : P.HISTORY_WINDOW_MS
+        readonly property real latest: {
             if (fromUPower)
                 return upowerHistory.fetchedAt > 0 ? upowerHistory.fetchedAt : Date.now();
             return root.daemon && root.daemon.updatedAt > 0 ? root.daemon.updatedAt : Date.now();
         }
-        readonly property real rangeStart: rangeEnd - spanMs
         readonly property var points: fromUPower ? upowerHistory.points : (root.daemon ? root.daemon.history : [])
+        readonly property real earliest: points.length > 0 ? points[0].t : latest
+        // Follows the latest reading until moved back.
+        property bool following: true
+        property real viewEnd: 0
+        readonly property real rangeEnd: following || !fromUPower ? latest : viewEnd
+        readonly property real rangeStart: rangeEnd - windowMs
+        readonly property bool atStart: rangeStart <= earliest
         // The readings pause while nothing shows them, so the window can start late.
         readonly property bool partial: !fromUPower && (points.length === 0 || points[0].t > rangeStart + (root.daemon?.maxGapMs ?? 0))
         readonly property string timeFormat: SettingsData.use24HourClock !== false ? "HH:mm" : "h:mm AP"
+
+        function moveTo(end) {
+            const clamped = Math.max(Math.min(end, latest), Math.min(latest, earliest + windowMs));
+            following = clamped >= latest;
+            viewEnd = clamped;
+        }
+
+        function showLatest() {
+            following = true;
+            viewEnd = latest;
+        }
+
+        // A time with the date when it is not today.
+        function stamp(t, seconds) {
+            const date = new Date(t);
+            const time = date.toLocaleTimeString(I18n.locale(), seconds ? timeFormat.replace("mm", "mm:ss") : timeFormat);
+            return date.toDateString() === new Date().toDateString() ? time : `${date.toLocaleDateString(I18n.locale(), "MMM d")} ${time}`;
+        }
+
+        onRangeChanged: showLatest()
 
         width: parent.width
         height: historyColumn.implicitHeight + pad * 2
@@ -113,10 +140,7 @@ PluginSettings {
                             text: I18n.trFor("batteryPower", "10 min")
                         },
                         {
-                            text: I18n.trFor("batteryPower", "1 h")
-                        },
-                        {
-                            text: I18n.trFor("batteryPower", "24 h")
+                            text: I18n.trFor("batteryPower", "7 days")
                         }
                     ]
                     currentIndex: historyCard.range
@@ -127,36 +151,76 @@ PluginSettings {
                 }
             }
 
-            // The point under the pointer, otherwise what the chart covers.
-            StyledText {
+            // The point under the pointer, otherwise what the chart covers; arrows for the
+            // past week.
+            Item {
                 width: parent.width
-                text: {
-                    const point = historyChart.hoverPoint;
-                    if (point) {
-                        const date = new Date(point.t);
-                        let time = date.toLocaleTimeString(I18n.locale(), historyCard.fromUPower ? historyCard.timeFormat : historyCard.timeFormat.replace("mm", "mm:ss"));
-                        if (historyCard.range === 2)
-                            time = `${date.toLocaleDateString(I18n.locale(), "MMM d")} ${time}`;
-                        return `${time} · ${root.texts.watts(point.watts)} · ${root.texts.historyState(point.direction)}`;
-                    }
-                    if (historyCard.fromUPower) {
-                        if (upowerHistory.missingTool)
-                            return I18n.trFor("batteryPower", "UPower's history needs gdbus, which comes with GLib");
-                        if (upowerHistory.failed)
-                            return I18n.trFor("batteryPower", "UPower's history is not available");
+                height: Math.max(readout.implicitHeight, navigation.visible ? navigation.height : 0)
+
+                StyledText {
+                    id: readout
+                    anchors.left: parent.left
+                    anchors.right: navigation.visible ? navigation.left : parent.right
+                    anchors.rightMargin: Theme.spacingS
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: {
+                        const point = historyChart.hoverPoint;
+                        if (point)
+                            return `${historyCard.stamp(point.t, !historyCard.fromUPower)} · ${root.texts.watts(point.watts)} · ${root.texts.historyState(point.direction)}`;
+                        if (historyCard.fromUPower) {
+                            if (upowerHistory.missingTool)
+                                return I18n.trFor("batteryPower", "UPower's history needs gdbus, which comes with GLib");
+                            if (upowerHistory.failed)
+                                return I18n.trFor("batteryPower", "UPower's history is not available");
+                            if (historyCard.points.length === 0)
+                                return upowerHistory.loading ? I18n.trFor("batteryPower", "Loading…") : I18n.trFor("batteryPower", "No history yet");
+                            return `${historyCard.stamp(historyCard.rangeStart)} – ${historyCard.stamp(historyCard.rangeEnd)}`;
+                        }
+                        if (!historyCard.partial)
+                            return I18n.trFor("batteryPower", "Last 10 minutes");
                         if (historyCard.points.length === 0)
-                            return upowerHistory.loading ? I18n.trFor("batteryPower", "Loading…") : I18n.trFor("batteryPower", "No history yet");
-                        return historyCard.range === 1 ? I18n.trFor("batteryPower", "Last hour") : I18n.trFor("batteryPower", "Last 24 hours");
+                            return I18n.trFor("batteryPower", "No readings yet");
+                        return I18n.trFor("batteryPower", "Readings since %1").arg(historyCard.stamp(historyCard.points[0].t));
                     }
-                    if (!historyCard.partial)
-                        return I18n.trFor("batteryPower", "Last 10 minutes");
-                    if (historyCard.points.length === 0)
-                        return I18n.trFor("batteryPower", "No readings yet");
-                    return I18n.trFor("batteryPower", "Readings since %1").arg(new Date(historyCard.points[0].t).toLocaleTimeString(I18n.locale(), historyCard.timeFormat));
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.onSurfaceVariant
+                    elide: Text.ElideRight
                 }
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.onSurfaceVariant
-                elide: Text.ElideRight
+
+                Row {
+                    id: navigation
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: historyCard.fromUPower && historyCard.points.length > 0
+                    spacing: Theme.spacingXXS
+
+                    DActionButton {
+                        buttonSize: Theme.buttonHeightXS
+                        iconName: "chevron_left"
+                        tooltipText: I18n.trFor("batteryPower", "Earlier")
+                        Accessible.name: tooltipText
+                        enabled: !historyCard.atStart
+                        onClicked: historyCard.moveTo(historyCard.rangeEnd - historyCard.windowMs)
+                    }
+
+                    DActionButton {
+                        buttonSize: Theme.buttonHeightXS
+                        iconName: "today"
+                        tooltipText: I18n.trFor("batteryPower", "Latest")
+                        Accessible.name: tooltipText
+                        enabled: !historyCard.following
+                        onClicked: historyCard.showLatest()
+                    }
+
+                    DActionButton {
+                        buttonSize: Theme.buttonHeightXS
+                        iconName: "chevron_right"
+                        tooltipText: I18n.trFor("batteryPower", "Later")
+                        Accessible.name: tooltipText
+                        enabled: !historyCard.following
+                        onClicked: historyCard.moveTo(historyCard.rangeEnd + historyCard.windowMs)
+                    }
+                }
             }
 
             PowerChart {
@@ -170,14 +234,49 @@ PluginSettings {
                 // UPower records a point when the rate changes, at least every few minutes
                 // while it runs: longer is a suspend or a shutdown.
                 maxGapMs: historyCard.fromUPower ? 15 * 60000 : (root.daemon ? root.daemon.maxGapMs : 60000)
+                // UPower records "pending charge" or "full" once, then nothing until it changes.
+                maxIdleGapMs: historyCard.fromUPower ? 12 * 3600000 : maxGapMs
                 timeAxis: true
+                showNow: historyCard.rangeEnd >= historyCard.latest
                 hoverable: true
+                pannable: historyCard.fromUPower
+                onPanned: deltaMs => historyCard.moveTo(historyCard.rangeEnd + deltaMs)
+            }
+
+            // What the bands mean, when there are some.
+            Row {
+                visible: historyChart.visible && historyChart.bandKinds.length > 0
+                spacing: Theme.spacingM
+
+                Repeater {
+                    model: historyChart.bandKinds
+
+                    Row {
+                        id: legendItem
+                        required property string modelData
+                        spacing: Theme.spacingXS
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.spacingM
+                            height: width
+                            radius: Theme.cornerRadiusXS
+                            color: historyChart.bandColor(legendItem.modelData)
+                        }
+
+                        StyledText {
+                            text: root.texts.historyState(legendItem.modelData)
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.onSurfaceVariant
+                        }
+                    }
+                }
             }
 
             StyledText {
                 width: parent.width
-                visible: historyCard.fromUPower
-                text: I18n.trFor("batteryPower", "From UPower's history, which records the rate about every 30 seconds from the battery's design voltage: less precise than the last 10 minutes.")
+                visible: historyCard.partial
+                text: I18n.trFor("batteryPower", "The plugin reads only while a pill is on a visible bar, its panel is open, or this page is open, so the chart can start late or have holes.")
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.onSurfaceVariant
                 wrapMode: Text.Wrap
@@ -185,8 +284,8 @@ PluginSettings {
 
             StyledText {
                 width: parent.width
-                visible: historyCard.partial
-                text: I18n.trFor("batteryPower", "The plugin reads only while a pill is on a visible bar, its panel is open, or this page is open, so the chart can start late or have holes.")
+                visible: historyCard.fromUPower
+                text: I18n.trFor("batteryPower", "From UPower's history, which records the rate about every 30 seconds from the battery's design voltage: less precise than the last 10 minutes.")
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.onSurfaceVariant
                 wrapMode: Text.Wrap
@@ -200,8 +299,6 @@ PluginSettings {
         visible: false
         // The battery the plugin reads; the first one when it adds several up.
         nativePath: root.daemon?.devices?.[0]?.nativePath ?? ""
-        spanSeconds: historyCard.range === 2 ? 86400 : 3600
-        resolution: historyCard.range === 2 ? 480 : 240
         active: historyCard.fromUPower
     }
 

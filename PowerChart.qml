@@ -4,9 +4,11 @@ import qs.DCommon.Widgets
 import "logic/Power.js" as P
 
 // The power over time, laid out like DMS's battery history chart (Settings, Battery): from 0
-// to a round scale with lines and labels at the top, the half and 0, straight segments, the
-// discharge in the primary color and the charge in the tertiary one. Optionally a time axis
-// and a hover point, which the parent shows as it likes (hoverPoint).
+// to a round scale with lines and labels at the top, the half and 0, and straight segments.
+// The line is the power drawn from the battery; charging and plugged-in stretches are bands
+// behind it, so a 60 W charge does not flatten a few watts of use. With no discharge in view,
+// the line shows the charge instead. Optionally a time axis, a hover point (hoverPoint, shown
+// by the parent), and panning (panned).
 Item {
     id: root
 
@@ -16,26 +18,46 @@ Item {
     property real rangeEnd: 1
     // Longer without a reading is drawn as a hole.
     property real maxGapMs: 60000
+    // The same for plugged-in stretches, which UPower records once.
+    property real maxIdleGapMs: maxGapMs
     property bool timeAxis: false
+    property bool showNow: true
     property bool hoverable: false
+    property bool pannable: false
+
+    // Dragging or scrolling sideways: how far the window should move, in ms.
+    signal panned(real deltaMs)
 
     readonly property PowerTexts texts: PowerTexts {}
-    readonly property var shownPoints: points.filter(p => p.t >= rangeStart && p.t <= rangeEnd)
-    readonly property var segments: P.chartSegments(shownPoints, maxGapMs)
-    readonly property real scaleMax: P.chartScale(P.chartPeak(shownPoints))
+    readonly property var shownPoints: P.clipToRange(points, rangeStart, rangeEnd, maxGapMs, maxIdleGapMs)
+    readonly property bool bandsMode: shownPoints.some(p => p.direction === "discharging")
+    readonly property var bands: bandsMode ? P.chartBands(shownPoints, maxGapMs, maxIdleGapMs) : []
+    // The kinds of band in view, for the parent's legend.
+    readonly property var bandKinds: ["charging", "idle"].filter(kind => bands.some(band => band.kind === kind))
+    readonly property var segments: bandsMode ? P.chartSegments(shownPoints, maxGapMs, false).filter(s => s.kind === "discharging") : P.chartSegments(shownPoints, maxGapMs)
+    readonly property real scaleMax: P.chartScale(P.chartPeak(bandsMode ? shownPoints.filter(p => p.direction === "discharging") : shownPoints))
     readonly property real span: Math.max(1, rangeEnd - rangeStart)
     readonly property string timeFormat: SettingsData.use24HourClock !== false ? "HH:mm" : "h:mm AP"
-    // The reading nearest the pointer, within a gap's reach.
+    // The reading nearest the pointer, within a gap's reach (real readings only, not the
+    // points added on the edges).
     readonly property var hoverPoint: {
-        if (!hoverArea.containsMouse || shownPoints.length === 0)
+        if (!hoverArea.containsMouse || hoverArea.pressed)
             return null;
         const t = rangeStart + hoverArea.mouseX / Math.max(1, plot.width) * span;
         let best = null;
-        for (const p of shownPoints) {
+        for (const p of points) {
+            if (p.t < rangeStart || p.t > rangeEnd)
+                continue;
             if (best === null || Math.abs(p.t - t) < Math.abs(best.t - t))
                 best = p;
         }
-        return Math.abs(best.t - t) <= maxGapMs ? best : null;
+        return best !== null && Math.abs(best.t - t) <= maxGapMs ? best : null;
+    }
+    // Whether the hover point sits on the line (a charge shown as a band does not).
+    readonly property bool hoverOnLine: hoverPoint !== null && (!bandsMode || hoverPoint.direction === "discharging")
+
+    function bandColor(kind) {
+        return kind === "charging" ? Theme.withAlpha(Theme.tertiary, 0.28) : Theme.withAlpha(Theme.outline, 0.3);
     }
 
     function kindColor(kind) {
@@ -117,6 +139,18 @@ Item {
             height: parent.height - Theme.spacingXS * 2
 
             Repeater {
+                model: root.bands
+
+                Rectangle {
+                    required property var modelData
+                    x: root.timeX(modelData.start)
+                    width: Math.max(Theme.dividerWidth, root.timeX(modelData.end) - x)
+                    height: parent.height
+                    color: root.bandColor(modelData.kind)
+                }
+            }
+
+            Repeater {
                 model: root.segments
 
                 DSparkline {
@@ -146,7 +180,7 @@ Item {
             }
 
             Rectangle {
-                visible: root.hoverPoint !== null
+                visible: root.hoverOnLine
                 x: root.timeX(root.hoverPoint?.t ?? 0) - width / 2
                 y: root.valueY(root.hoverPoint?.watts ?? 0) - plot.y - height / 2
                 width: Theme.spacingS
@@ -157,10 +191,30 @@ Item {
 
             MouseArea {
                 id: hoverArea
+
+                property real lastX: 0
+
                 anchors.fill: parent
-                enabled: root.hoverable
-                hoverEnabled: true
-                acceptedButtons: Qt.NoButton
+                enabled: root.hoverable || root.pannable
+                hoverEnabled: root.hoverable
+                acceptedButtons: root.pannable ? Qt.LeftButton : Qt.NoButton
+                cursorShape: root.pannable ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor
+                onPressed: mouse => lastX = mouse.x
+                onPositionChanged: mouse => {
+                    if (!pressed)
+                        return;
+                    root.panned(-(mouse.x - lastX) / Math.max(1, width) * root.span);
+                    lastX = mouse.x;
+                }
+                // Sideways scrolling pans; up and down scroll the page.
+                onWheel: wheel => {
+                    const dx = wheel.pixelDelta.x !== 0 ? wheel.pixelDelta.x : wheel.angleDelta.x / 120 * width / 10;
+                    if (!root.pannable || Math.abs(wheel.angleDelta.x) <= Math.abs(wheel.angleDelta.y)) {
+                        wheel.accepted = false;
+                        return;
+                    }
+                    root.panned(-dx / Math.max(1, width) * root.span);
+                }
             }
         }
     }
@@ -186,6 +240,7 @@ Item {
         StyledText {
             id: nowLabel
             anchors.right: parent.right
+            visible: root.showNow
             text: I18n.trFor("batteryPower", "now")
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.onSurfaceVariant
@@ -197,7 +252,7 @@ Item {
             StyledText {
                 required property real modelData
                 x: root.timeX(modelData) - width / 2
-                visible: x >= 0 && x + width <= nowLabel.x - Theme.spacingS
+                visible: x >= 0 && x + width <= (nowLabel.visible ? nowLabel.x - Theme.spacingS : timeLabels.width)
                 text: new Date(modelData).toLocaleTimeString(I18n.locale(), root.timeFormat)
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.onSurfaceVariant

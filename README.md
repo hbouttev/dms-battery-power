@@ -101,13 +101,16 @@ later instead of waiting for the next tick.
 
 The popout's chart covers the last 10 minutes, or the time since the last plug or unplug. The
 settings page has a larger chart, with times and the value under the pointer: the last 10
-minutes from the plugin's readings, or the last hour or day from UPower's history. UPower
-records its rate about every 30 seconds, from the design voltage; the plugin asks for it with
-`gdbus` (UPower answers without root), only while that chart shows it, and once a minute. The
-readings pause with the pill, so the 10-minute chart can start late or have holes. The battery's
-temperature and charge cycles are read only while the popout shows its details, and only when
-the driver reports them; so are the voltage and current of batteries read from `power_now`.
-*Details* stays open or closed as you leave it.
+minutes from the plugin's readings, or the past week from UPower's history, 2 hours at a time
+(move with the arrows, by dragging, or by scrolling sideways). The line is the power drawn from
+the battery; charging and plugged-in stretches are shaded behind it, so a charge does not
+flatten the scale. UPower records its rate about every 30 seconds, from the design voltage; the
+plugin asks for it with `gdbus` (UPower answers without root), only while that chart shows it:
+the week once, then the last minutes every minute. The readings pause with the pill, so the
+10-minute chart can start late or have holes. The battery's temperature and charge cycles are
+read only while the popout shows its details, and only when the driver reports them; so are the
+voltage and current of batteries read from `power_now`. *Details* stays open or closed as you
+leave it.
 
 ## IPC
 
@@ -130,14 +133,15 @@ dms ipc call plugins reload batteryPower
 [`logic/Power.js`](logic/Power.js) holds the pure logic (parsing, combining batteries,
 history, formatting), typed with JSDoc. `PowerDaemon.qml` owns the readings and their history,
 and reads each battery through `BatteryReader.qml`. `PowerWidget.qml` (bar pill),
-`PowerPanel.qml` (popout) and `PowerSettings.qml` only render it; `PowerTexts.qml` holds the
-wording.
+`PowerPanel.qml` (popout) and `PowerSettings.qml` only render it; `PowerChart.qml` draws both
+charts, `UPowerHistory.qml` fetches UPower's history, and `PowerTexts.qml` holds the wording.
 
 The battery part of the pill draws DMS's own `BatteryMeter` with DMS's `BatteryService`, but
 the logic around it (which text goes where for each style, the colors, the critical pulse)
 follows DMS's `Modules/DBar/Widgets/Battery.qml`. Likewise, the battery parts of the popout
-follow `Modules/DBar/Popouts/BatteryPopoutContent.qml`. After a DMS update, compare them with
-`PowerWidget.qml` and `PowerPanel.qml`.
+follow `Modules/DBar/Popouts/BatteryPopoutContent.qml`, and the charts follow
+`Modules/DBar/Popouts/BatteryHistoryChart.qml`. After a DMS update, compare them with
+`PowerWidget.qml`, `PowerPanel.qml` and `PowerChart.qml`.
 
 ## License
 

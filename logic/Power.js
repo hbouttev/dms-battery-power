@@ -529,13 +529,15 @@ function chartScale(peak) {
  */
 
 /**
- * Splits the points into lines: a new line where the direction changes (joined to the previous
- * point, so the chart has no hole there) and where readings are missing (left as a hole).
+ * Splits the points into lines: a new line where the direction changes and where readings are
+ * missing (left as a hole). With join, a new direction's line starts at the previous point, so
+ * the chart has no hole there.
  * @param {ChartPoint[]} points oldest first
  * @param {number} maxGapMs longer without a point is a hole
+ * @param {boolean} [join] default true
  * @returns {ChartSegment[]}
  */
-function chartSegments(points, maxGapMs) {
+function chartSegments(points, maxGapMs, join) {
     /** @type {ChartSegment[]} */
     const segments = [];
     /** @type {ChartSegment | null} */
@@ -552,7 +554,7 @@ function chartSegments(points, maxGapMs) {
                 times: [],
                 values: []
             };
-            if (previous !== null && !gap) {
+            if (previous !== null && !gap && join !== false) {
                 current.times.push(previous.t);
                 current.values.push(previous.watts);
             }
@@ -563,6 +565,127 @@ function chartSegments(points, maxGapMs) {
         previous = p;
     }
     return segments;
+}
+
+/**
+ * @typedef {object} ChartBand
+ * @property {"charging" | "idle"} kind
+ * @property {number} start ms
+ * @property {number} end   ms
+ */
+
+/**
+ * The stretches where the laptop charged or sat plugged in without charging, drawn behind the
+ * line of the power drawn from the battery. Each one runs to the next reading.
+ * @param {ChartPoint[]} points oldest first
+ * @param {number} maxGapMs longer without a point ends a stretch
+ * @param {number} [maxIdleGapMs] the same for plugged-in stretches, which UPower records once
+ *   and not again until something changes; default maxGapMs
+ * @returns {ChartBand[]}
+ */
+function chartBands(points, maxGapMs, maxIdleGapMs) {
+    /** @type {ChartBand[]} */
+    const bands = [];
+    /** @type {ChartBand | null} */
+    let band = null;
+    for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        if (p.direction === "discharging") {
+            band = null;
+            continue;
+        }
+        /** @type {"charging" | "idle"} */
+        const kind = p.direction === "charging" ? "charging" : "idle";
+        const reach = kind === "idle" ? Math.max(maxGapMs, maxIdleGapMs ?? 0) : maxGapMs;
+        if (band === null || band.kind !== kind || p.t - band.end > reach) {
+            band = {
+                kind,
+                start: p.t,
+                end: p.t
+            };
+            bands.push(band);
+        }
+        const next = points[i + 1];
+        band.end = next && next.t - p.t <= reach ? next.t : p.t;
+    }
+    return bands;
+}
+
+/**
+ * The points inside a window, with points added on its edges where the line crosses them, so
+ * the line reaches the edges instead of stopping at the first and last reading inside. Across
+ * a change of direction, the edge point keeps the inside reading's value.
+ * @param {ChartPoint[]} points oldest first
+ * @param {number} start ms
+ * @param {number} end ms
+ * @param {number} maxGapMs
+ * @param {number} [maxIdleGapMs] the same after a plugged-in reading (see chartBands)
+ * @returns {ChartPoint[]}
+ */
+function clipToRange(points, start, end, maxGapMs, maxIdleGapMs) {
+    /** @type {ChartPoint[]} */
+    const inside = [];
+    /** @type {ChartPoint | null} */
+    let before = null;
+    /** @type {ChartPoint | null} */
+    let after = null;
+    for (const p of points) {
+        if (p.t < start)
+            before = p;
+        else if (p.t > end) {
+            after = p;
+            break;
+        } else
+            inside.push(p);
+    }
+    /**
+     * @param {ChartPoint} outer
+     * @param {ChartPoint} inner
+     * @param {number} t
+     * @returns {ChartPoint}
+     */
+    const edge = (outer, inner, t) => ({
+        t,
+        watts: outer.direction === inner.direction ? outer.watts + (inner.watts - outer.watts) * (t - outer.t) / (inner.t - outer.t) : inner.watts,
+        direction: inner.direction
+    });
+    /**
+     * @param {ChartPoint} from the earlier of two readings
+     * @returns {number}
+     */
+    const reach = from => from.direction === "idle" ? Math.max(maxGapMs, maxIdleGapMs ?? 0) : maxGapMs;
+    if (inside.length === 0) {
+        if (!before || !after || after.t - before.t > reach(before))
+            return [];
+        // Across a change of direction, the earlier reading holds until the window's end.
+        if (before.direction !== after.direction)
+            return [start, end].map(t => ({
+                    t,
+                    watts: before.watts,
+                    direction: before.direction
+                }));
+        return [edge(before, after, start), edge(before, after, end)];
+    }
+    const first = inside[0];
+    const last = inside[inside.length - 1];
+    if (before && first.t > start && first.t - before.t <= reach(before))
+        inside.unshift(edge(before, first, start));
+    if (after && last.t < end && after.t - last.t <= reach(last))
+        inside.push(edge(after, last, end));
+    return inside;
+}
+
+/**
+ * Adds a recent fetch of UPower's history to the one already loaded: the recent points
+ * replace those from their first time on, and points older than start are dropped.
+ * @param {ChartPoint[]} history oldest first
+ * @param {ChartPoint[]} recent oldest first
+ * @param {number} start ms
+ * @returns {ChartPoint[]}
+ */
+function mergeHistory(history, recent, start) {
+    const cut = recent.length > 0 ? recent[0].t : Infinity;
+    return history.filter(p => p.t >= start && p.t < cut).concat(recent.filter(p => p.t >= start));
 }
 
 /**
