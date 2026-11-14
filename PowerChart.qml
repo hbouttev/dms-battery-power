@@ -29,21 +29,37 @@ Item {
     signal panned(real deltaMs)
 
     readonly property PowerTexts texts: PowerTexts {}
-    readonly property var shownPoints: P.clipToRange(points, rangeStart, rangeEnd, maxGapMs, maxIdleGapMs)
-    readonly property bool bandsMode: shownPoints.some(p => p.direction === "discharging")
-    readonly property var bands: bandsMode ? P.chartBands(shownPoints, maxGapMs, maxIdleGapMs) : []
+    // What is drawn, worked out once all the inputs have changed (set by updateView, not a
+    // binding): switching the range changes them one after the other, and drawing each state
+    // in between (such as the new start with the old end, which can span days) would rebuild
+    // the chart several times.
+    property var view: ({
+            points: [],
+            start: 0,
+            end: 1,
+            maxGapMs: 60000,
+            bandsMode: false,
+            bands: [],
+            segments: [],
+            scaleMax: 1
+        })
+    readonly property var shownPoints: view.points
+    readonly property bool bandsMode: view.bandsMode
+    readonly property var bands: view.bands
     // The kinds of band in view, for the parent's legend.
     readonly property var bandKinds: ["charging", "idle"].filter(kind => bands.some(band => band.kind === kind))
-    readonly property var segments: bandsMode ? P.chartSegments(shownPoints, maxGapMs, false).filter(s => s.kind === "discharging") : P.chartSegments(shownPoints, maxGapMs)
-    readonly property real scaleMax: P.chartScale(P.chartPeak(bandsMode ? shownPoints.filter(p => p.direction === "discharging") : shownPoints))
-    readonly property real span: Math.max(1, rangeEnd - rangeStart)
+    readonly property var segments: view.segments
+    readonly property real scaleMax: view.scaleMax
+    readonly property real viewStart: view.start
+    readonly property real viewEnd: view.end
+    readonly property real span: Math.max(1, viewEnd - viewStart)
     readonly property string timeFormat: SettingsData.use24HourClock !== false ? "HH:mm" : "h:mm AP"
     // The reading nearest the pointer, within a gap's reach (real readings only, not the
     // points added on the edges).
     readonly property var hoverPoint: {
         if (!hoverArea.containsMouse || hoverArea.pressed)
             return null;
-        const t = rangeStart + hoverArea.mouseX / Math.max(1, plot.width) * span;
+        const t = viewStart + hoverArea.mouseX / Math.max(1, plot.width) * span;
         let best = null;
         for (const p of shownPoints) {
             if (p.edge)
@@ -51,10 +67,45 @@ Item {
             if (best === null || Math.abs(p.t - t) < Math.abs(best.t - t))
                 best = p;
         }
-        return best !== null && Math.abs(best.t - t) <= maxGapMs ? best : null;
+        return best !== null && Math.abs(best.t - t) <= view.maxGapMs ? best : null;
     }
     // Whether the hover point sits on the line (a charge shown as a band does not).
     readonly property bool hoverOnLine: hoverPoint !== null && (!bandsMode || hoverPoint.direction === "discharging")
+
+    function makeView() {
+        const shown = P.clipToRange(points, rangeStart, rangeEnd, maxGapMs, maxIdleGapMs);
+        const bandsMode = shown.some(p => p.direction === "discharging");
+        const scaleMax = P.chartScale(P.chartPeak(bandsMode ? shown.filter(p => p.direction === "discharging") : shown));
+        const segments = bandsMode ? P.chartSegments(shown, maxGapMs, false).filter(s => s.kind === "discharging") : P.chartSegments(shown, maxGapMs);
+        return {
+            points: shown,
+            start: rangeStart,
+            end: rangeEnd,
+            maxGapMs: maxGapMs,
+            bandsMode: bandsMode,
+            bands: bandsMode ? P.chartBands(shown, maxGapMs, maxIdleGapMs) : [],
+            // Each line carries its frame, so a line about to be replaced is not redrawn
+            // for the new one.
+            segments: segments.map(s => Object.assign({
+                    start: rangeStart,
+                    end: rangeEnd,
+                    scaleMax: scaleMax
+                }, s)),
+            scaleMax: scaleMax
+        };
+    }
+
+    function updateView() {
+        view = makeView();
+    }
+
+    Component.onCompleted: updateView()
+
+    onPointsChanged: Qt.callLater(updateView)
+    onRangeStartChanged: Qt.callLater(updateView)
+    onRangeEndChanged: Qt.callLater(updateView)
+    onMaxGapMsChanged: Qt.callLater(updateView)
+    onMaxIdleGapMsChanged: Qt.callLater(updateView)
 
     function bandColor(kind) {
         return kind === "charging" ? Theme.withAlpha(Theme.tertiary, 0.28) : Theme.withAlpha(Theme.outline, 0.3);
@@ -72,7 +123,7 @@ Item {
     }
 
     function timeX(t) {
-        return (t - rangeStart) / span * plot.width;
+        return (t - viewStart) / span * plot.width;
     }
 
     function valueY(watts) {
@@ -158,10 +209,10 @@ Item {
                     anchors.fill: parent
                     values: modelData.values
                     xValues: modelData.times
-                    minimumX: root.rangeStart
-                    maximumX: root.rangeEnd
+                    minimumX: modelData.start
+                    maximumX: modelData.end
                     minimum: 0
-                    maximum: root.scaleMax
+                    maximum: modelData.scaleMax
                     insetTop: 0
                     insetBottom: 0
                     curved: false
@@ -227,8 +278,12 @@ Item {
         width: plot.width
         height: tickMetrics.implicitHeight
 
-        readonly property real step: P.timeTickStep(root.span, width, tickMetrics.implicitWidth + Theme.spacingL)
-        readonly property var ticks: P.timeTicks(root.rangeStart, root.rangeEnd, step, -new Date(root.rangeEnd).getTimezoneOffset() * 60000)
+        // From the view alone: its start, end and span, read apart, could change one by one.
+        readonly property var ticks: {
+            const view = root.view;
+            const step = P.timeTickStep(Math.max(1, view.end - view.start), width, tickMetrics.implicitWidth + Theme.spacingL);
+            return P.timeTicks(view.start, view.end, step, -new Date(view.end).getTimezoneOffset() * 60000);
+        }
 
         StyledText {
             id: tickMetrics
