@@ -7,14 +7,14 @@ power in the bar: what the laptop draws from the battery, or what the charger pu
   voltage.
 - Optionally shows the battery like DMS's battery widget (same styles, colors and options),
   opens DMS's battery popout and switches the power profile, so one pill can replace both.
-- A popout with the recent power as a chart, its average and peak, and the power profile. By
-  default it also shows what DMS's battery popout does (health, capacity, other devices'
-  batteries, each battery), so one popout is enough. The voltage, current, temperature and
-  charge cycles are one click away, under *Details*.
+- A popout with the recent power's average and peak, an optional chart, and the power
+  profile. By default it also shows what DMS's battery popout does (health, capacity, other
+  devices' batteries, each battery), so one popout is enough. The voltage, current,
+  temperature and charge cycles are one click away, under *Details*.
 
 <img src="assets/bar.png" width="250" alt="Two bar pills: a bolt and 4,9W, then a battery icon, 58%, a bolt and 5,4W">
 
-<img src="assets/popout.png" width="440" alt="The popout: a card saying 4.5 W drawn from the battery, 58%, discharging, 9h 14m; a chart of the power since 18:09; tiles with the average, peak, voltage and current; the power profile buttons; Processes and Battery buttons">
+<img src="assets/popout.png" width="440" alt="The popout: a card saying 5,6 W drawn from the battery though plugged in, 85%, discharging, 11h 27m; tiles with the average, peak, health and capacity; a Details button; the power profile buttons; Processes and Battery settings buttons">
 
 ## Why not DMS's own battery widget?
 
@@ -77,7 +77,7 @@ flows through it, so there is nothing to show.
 | Battery style | Hidden | Icon, Solid, Outline, Circle or Duo: DMS's own battery meter. |
 | Show percentage, Only on battery, Show remaining time, Only on battery | On, off, off, off | As in DMS's battery widget. |
 | Panel content | Power and battery | Or power only, which links to DMS's battery popout instead. |
-| Show the chart | On | The power panel's chart of the last 10 minutes. |
+| Show the chart | Off | The power over the last 10 minutes, with its scale. |
 | Click | Open the power panel | Or DMS's battery popout, switch the power profile, the process list, these settings, or nothing. |
 | Right click | Switch the power profile | Same choices. Switching cycles through the profiles, like a right click on DMS's battery widget. |
 | Scroll to change brightness | Off | Like scrolling on DMS's battery widget. |

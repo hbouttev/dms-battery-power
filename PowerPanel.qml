@@ -281,15 +281,80 @@ Column {
                 elide: Text.ElideRight
             }
 
-            DSparkline {
+            // The power from 0 to a round scale, with lines and labels at the top, the half and
+            // 0, so the chart can be read without the tiles.
+            Item {
+                id: chartArea
+                readonly property real scaleMax: P.chartScale(root.stats ? root.stats.peak : 0)
+                // The top and half labels are the widest; 0 is always narrower.
+                readonly property real axisWidth: Math.max(topMetrics.implicitWidth, halfMetrics.implicitWidth)
+
+                function label(watts) {
+                    const digits = Number.isInteger(watts) ? "0" : Number.isInteger(Math.round(watts * 1000) / 100) ? "1" : "2";
+                    return root.texts.watts(watts, digits);
+                }
+
+                StyledText {
+                    id: topMetrics
+                    visible: false
+                    font.pixelSize: Theme.fontSizeSmall
+                    text: chartArea.label(chartArea.scaleMax)
+                }
+
+                StyledText {
+                    id: halfMetrics
+                    visible: false
+                    font.pixelSize: Theme.fontSizeSmall
+                    text: chartArea.label(chartArea.scaleMax / 2)
+                }
+
                 width: parent.width
                 height: Theme.iconButtonSize * 2
-                values: root.stats ? root.stats.values : []
-                xValues: root.stats ? root.stats.times : []
-                // From the first point shown, so a short history still spans the card.
-                minimumX: root.stats ? root.stats.since : 0
-                maximumX: root.now
-                lineColor: root.accent
+
+                Repeater {
+                    model: [1, 0.5, 0]
+
+                    Item {
+                        id: gridLine
+                        required property real modelData
+                        readonly property real lineY: sparkline.y + (1 - modelData) * sparkline.height
+
+                        anchors.fill: parent
+
+                        Rectangle {
+                            width: sparkline.width
+                            height: Theme.dividerWidth
+                            y: gridLine.lineY - height / 2
+                            color: Theme.outlineVariant
+                        }
+
+                        StyledText {
+                            anchors.right: parent.right
+                            y: Math.max(0, Math.min(parent.height - height, gridLine.lineY - height / 2))
+                            text: chartArea.label(chartArea.scaleMax * gridLine.modelData)
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.onSurfaceVariant
+                        }
+                    }
+                }
+
+                DSparkline {
+                    id: sparkline
+                    // Room above and below for the labels centered on the top and 0 lines.
+                    y: Theme.fontSizeSmall / 2
+                    width: parent.width - chartArea.axisWidth - Theme.spacingS
+                    height: parent.height - Theme.fontSizeSmall
+                    insetTop: 0
+                    insetBottom: 0
+                    values: root.stats ? root.stats.values : []
+                    xValues: root.stats ? root.stats.times : []
+                    // From the first point shown, so a short history still spans the card.
+                    minimumX: root.stats ? root.stats.since : 0
+                    maximumX: root.now
+                    minimum: 0
+                    maximum: chartArea.scaleMax
+                    lineColor: root.accent
+                }
             }
         }
     }

@@ -498,6 +498,22 @@ function showsTime(direction, isCharging) {
 }
 
 /**
+ * The top of the chart's scale: a round number just above the peak (1, 1.5, 2, 3, 4, 5, 6 or 8
+ * times a power of ten), so the line stays high in the chart and the scale is easy to read.
+ * @param {number} peak
+ * @returns {number}
+ */
+function chartScale(peak) {
+    const target = Math.max(peak, 0.1) * 1.05;
+    const magnitude = Math.pow(10, Math.floor(Math.log10(target)));
+    for (const step of [1, 1.5, 2, 3, 4, 5, 6, 8, 10]) {
+        if (step * magnitude >= target)
+            return Math.round(step * magnitude * 1000) / 1000;
+    }
+    return 10 * magnitude;
+}
+
+/**
  * @param {number} watts magnitude
  * @param {Decimals} decimals
  * @returns {number} digits after the decimal point

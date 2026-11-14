@@ -237,6 +237,15 @@ test("formats watts", () => {
     assert.equal(P.signFor("charging", "none"), "");
 });
 
+test("rounds the chart's scale above the peak", () => {
+    assert.equal(P.chartScale(6.5), 8);
+    assert.equal(P.chartScale(4.8), 6);
+    assert.equal(P.chartScale(9.6), 15);
+    assert.equal(P.chartScale(71), 80);
+    assert.equal(P.chartScale(0.4), 0.5);
+    assert.equal(P.chartScale(0), 0.15);
+});
+
 test("reserves two integer digits", () => {
     assert.equal(P.reserveTwoDigits("8.4W"), "08.4W");
     assert.equal(P.reserveTwoDigits("+8,44 W"), "+08,44 W");

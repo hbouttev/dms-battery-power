@@ -37,7 +37,7 @@ PluginComponent {
     readonly property string signMode: P.normalizeSignMode(pluginData.signs)
     readonly property bool hideWhileCharging: pluginData.whenCharging === "hide"
     readonly property bool stableWidth: pluginData.stableWidth !== false
-    readonly property bool showChart: pluginData.showChart !== false
+    readonly property bool showChart: pluginData.showChart === true
     readonly property bool panelWithBattery: pluginData.panelContent !== "power"
     readonly property bool detailsExpanded: pluginData.detailsExpanded === true
 

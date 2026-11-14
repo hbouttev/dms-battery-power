@@ -14,9 +14,9 @@ First version.
 - A plug while plugged in, also when the laptop runs on its battery above a charge limit.
 - An optional battery indicator drawn like DMS's battery widget, with the same styles, colors
   and options.
-- A popout with the recent power (chart, average, peak), the battery's health and capacity,
-  other devices' batteries, each battery when there are several, and the power profile. The
-  voltage, current, temperature and charge cycles are under *Details*.
+- A popout with the recent power (average, peak, and an optional chart), the battery's health
+  and capacity, other devices' batteries, each battery when there are several, and the power
+  profile. The voltage, current, temperature and charge cycles are under *Details*.
 - Click actions for this popout, DMS's battery popout, the power profile and the process list.
 - The remaining time is hidden when it does not match the reading, such as DMS's stale
   estimate when the charge stops at a limit.

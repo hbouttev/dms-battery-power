@@ -289,7 +289,7 @@ PluginSettings {
         settingKey: "showChart"
         label: I18n.trFor("batteryPower", "Show the chart")
         description: I18n.trFor("batteryPower", "The power over the last 10 minutes, or since the last plug or unplug.")
-        defaultValue: true
+        defaultValue: false
     }
 
     // ---- Clicks ---------------------------------------------------------------------------
