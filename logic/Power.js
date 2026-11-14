@@ -514,6 +514,153 @@ function chartScale(peak) {
 }
 
 /**
+ * @typedef {object} ChartPoint
+ * @property {number} t      time, ms since the epoch
+ * @property {number} watts  magnitude
+ * @property {Direction} direction
+ */
+
+/**
+ * @typedef {object} ChartSegment
+ * @property {"charging" | "discharging" | "idle"} kind
+ * @property {number[]} times
+ * @property {number[]} values
+ */
+
+/**
+ * Splits the points into lines: a new line where the direction changes (joined to the previous
+ * point, so the chart has no hole there) and where readings are missing (left as a hole).
+ * @param {ChartPoint[]} points oldest first
+ * @param {number} maxGapMs longer without a point is a hole
+ * @returns {ChartSegment[]}
+ */
+function chartSegments(points, maxGapMs) {
+    /** @type {ChartSegment[]} */
+    const segments = [];
+    /** @type {ChartSegment | null} */
+    let current = null;
+    /** @type {ChartPoint | null} */
+    let previous = null;
+    for (const p of points) {
+        /** @type {"charging" | "discharging" | "idle"} */
+        const kind = p.direction === "charging" || p.direction === "discharging" ? p.direction : "idle";
+        const gap = previous !== null && p.t - previous.t > maxGapMs;
+        if (current === null || gap || current.kind !== kind) {
+            current = {
+                kind,
+                times: [],
+                values: []
+            };
+            if (previous !== null && !gap) {
+                current.times.push(previous.t);
+                current.values.push(previous.watts);
+            }
+            segments.push(current);
+        }
+        current.times.push(p.t);
+        current.values.push(p.watts);
+        previous = p;
+    }
+    return segments;
+}
+
+/**
+ * @param {ChartPoint[]} points
+ * @returns {number}
+ */
+function chartPeak(points) {
+    let peak = 0;
+    for (const p of points)
+        peak = Math.max(peak, p.watts);
+    return peak;
+}
+
+/**
+ * The time between two labels of the chart's time axis: the shortest round step that leaves
+ * room for a label.
+ * @param {number} spanMs the time the chart covers
+ * @param {number} widthPx the chart's width
+ * @param {number} labelPx room one label needs
+ * @returns {number} ms
+ */
+function timeTickStep(spanMs, widthPx, labelPx) {
+    const minutes = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440];
+    for (const m of minutes) {
+        if (m * 60000 / Math.max(spanMs, 1) * widthPx >= labelPx)
+            return m * 60000;
+    }
+    return 1440 * 60000;
+}
+
+/**
+ * The times of the axis labels, on round local times.
+ * @param {number} start ms
+ * @param {number} end ms
+ * @param {number} stepMs
+ * @param {number} offsetMs the local time zone's offset from UTC
+ * @returns {number[]}
+ */
+function timeTicks(start, end, stepMs, offsetMs) {
+    const ticks = [];
+    for (let t = Math.ceil((start + offsetMs) / stepMs) * stepMs - offsetMs; t <= end; t += stepMs)
+        ticks.push(t);
+    return ticks;
+}
+
+/**
+ * The D-Bus object path UPower gives a battery: its sysfs name, with anything but letters,
+ * digits and underscores replaced by underscores.
+ * @param {unknown} nativePath
+ * @returns {string} "" when there is no name
+ */
+function upowerObjectPath(nativePath) {
+    const name = typeof nativePath === "string" ? nativePath.split("/").filter(part => part !== "").pop() ?? "" : "";
+    return name ? `/org/freedesktop/UPower/devices/battery_${name.replace(/[^A-Za-z0-9_]/g, "_")}` : "";
+}
+
+/**
+ * The rate history from UPower's GetHistory, as gdbus prints it:
+ * ([(uint32 1794616627, 4.47, uint32 0), (1794616597, 3.59, 2), ...],), newest first. States
+ * are UPower's: 1 charging, 2 discharging, 0 unknown (the newest point), others idle.
+ * @param {string} text
+ * @returns {ChartPoint[]} oldest first
+ */
+function parseUPowerHistory(text) {
+    const entries = [];
+    // exec in a loop: QML's JavaScript engine has no String.prototype.matchAll.
+    const pattern = /\((?:uint32 )?(\d+), ([-+\d.eE]+), (?:uint32 )?(\d+)\)/g;
+    const source = String(text);
+    for (let m = pattern.exec(source); m !== null; m = pattern.exec(source)) {
+        const watts = Number(m[2]);
+        if (isFinite(watts))
+            entries.push({
+                t: Number(m[1]) * 1000,
+                watts: Math.abs(watts),
+                state: Number(m[3])
+            });
+    }
+    entries.sort((a, b) => a.t - b.t);
+    /** @type {ChartPoint[]} */
+    const points = [];
+    /** @type {Direction} */
+    let direction = "idle";
+    for (const e of entries) {
+        if (e.state === 1)
+            direction = "charging";
+        else if (e.state === 2)
+            direction = "discharging";
+        else if (e.state !== 0)
+            direction = "idle";
+        points.push({
+            t: e.t,
+            watts: e.watts,
+            direction
+        });
+    }
+    return points;
+}
+
+/**
  * @param {number} watts magnitude
  * @param {Decimals} decimals
  * @returns {number} digits after the decimal point

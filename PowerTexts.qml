@@ -60,6 +60,17 @@ QtObject {
         return I18n.trFor("batteryPower", "Since %1").arg(time);
     }
 
+    // A reading's state in the history chart's readout.
+    function historyState(direction) {
+        switch (direction) {
+        case "charging":
+            return I18n.trFor("batteryPower", "Charging");
+        case "discharging":
+            return I18n.trFor("batteryPower", "On battery");
+        }
+        return I18n.trFor("batteryPower", "Plugged in");
+    }
+
     function sourceDescription(daemon) {
         if (!daemon || daemon.source === "")
             return I18n.trFor("batteryPower", "Waiting for the first reading");

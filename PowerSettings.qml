@@ -56,6 +56,78 @@ PluginSettings {
         }
     }
 
+    // ---- History ------------------------------------------------------------------------
+
+    DCard {
+        id: historyCard
+
+        readonly property real rangeEnd: root.daemon ? root.daemon.updatedAt : Date.now()
+        readonly property real rangeStart: rangeEnd - P.HISTORY_WINDOW_MS
+        readonly property var points: root.daemon ? root.daemon.history : []
+        // The readings pause while nothing shows them, so the window can start late.
+        readonly property bool partial: points.length === 0 || points[0].t > rangeStart + (root.daemon?.maxGapMs ?? 0)
+        readonly property string timeFormat: SettingsData.use24HourClock !== false ? "HH:mm" : "h:mm AP"
+
+        width: parent.width
+        height: historyColumn.implicitHeight + pad * 2
+        restRadius: Theme.cornerRadiusL
+
+        Column {
+            id: historyColumn
+            width: parent.width
+            spacing: Theme.spacingS
+
+            StyledText {
+                width: parent.width
+                text: I18n.trFor("batteryPower", "History")
+                font.pixelSize: Theme.fontSizeSmall
+                font.weight: Theme.fontWeightMedium
+                color: Theme.primary
+            }
+
+            // The point under the pointer, otherwise what the chart covers.
+            StyledText {
+                width: parent.width
+                text: {
+                    const point = historyChart.hoverPoint;
+                    if (point) {
+                        const time = new Date(point.t).toLocaleTimeString(I18n.locale(), historyCard.timeFormat.replace("mm", "mm:ss"));
+                        return `${time} · ${root.texts.watts(point.watts)} · ${root.texts.historyState(point.direction)}`;
+                    }
+                    if (!historyCard.partial)
+                        return I18n.trFor("batteryPower", "Last 10 minutes");
+                    if (historyCard.points.length === 0)
+                        return I18n.trFor("batteryPower", "No readings yet");
+                    return I18n.trFor("batteryPower", "Readings since %1").arg(new Date(historyCard.points[0].t).toLocaleTimeString(I18n.locale(), historyCard.timeFormat));
+                }
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.onSurfaceVariant
+                elide: Text.ElideRight
+            }
+
+            PowerChart {
+                id: historyChart
+                width: parent.width
+                height: Theme.iconButtonSize * 4
+                points: historyCard.points
+                rangeStart: historyCard.rangeStart
+                rangeEnd: historyCard.rangeEnd
+                maxGapMs: root.daemon ? root.daemon.maxGapMs : 60000
+                timeAxis: true
+                hoverable: true
+            }
+
+            StyledText {
+                width: parent.width
+                visible: historyCard.partial
+                text: I18n.trFor("batteryPower", "The plugin reads only while a pill is on a visible bar, its panel is open, or this page is open, so the chart can start late or have holes.")
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.onSurfaceVariant
+                wrapMode: Text.Wrap
+            }
+        }
+    }
+
     // ---- Reading --------------------------------------------------------------------
 
     SectionHeader {

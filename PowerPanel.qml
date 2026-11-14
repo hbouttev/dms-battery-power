@@ -281,82 +281,18 @@ Column {
                 elide: Text.ElideRight
             }
 
-            // The power from 0 to a round scale, with lines and labels at the top, the half and
-            // 0, laid out like DMS's battery history chart (Settings, Battery).
-            Item {
-                id: chartArea
-                readonly property real scaleMax: P.chartScale(root.stats ? root.stats.peak : 0)
-                // The top and half labels are the widest; 0 is always narrower.
-                readonly property real axisWidth: Math.max(topMetrics.implicitWidth, halfMetrics.implicitWidth)
-
-                function label(watts) {
-                    const digits = Number.isInteger(watts) ? "0" : Number.isInteger(Math.round(watts * 1000) / 100) ? "1" : "2";
-                    return root.texts.watts(watts, digits);
-                }
-
-                StyledText {
-                    id: topMetrics
-                    visible: false
-                    font.pixelSize: Theme.fontSizeSmall
-                    text: chartArea.label(chartArea.scaleMax)
-                }
-
-                StyledText {
-                    id: halfMetrics
-                    visible: false
-                    font.pixelSize: Theme.fontSizeSmall
-                    text: chartArea.label(chartArea.scaleMax / 2)
-                }
-
+            // The latest run in one direction, from its first reading, so a short history
+            // still spans the card.
+            PowerChart {
                 width: parent.width
-                height: Theme.iconButtonSize * 2
-
-                Repeater {
-                    model: [1, 0.5, 0]
-
-                    Item {
-                        id: gridLine
-                        required property real modelData
-                        readonly property real lineY: sparkline.y + (1 - modelData) * sparkline.height
-
-                        anchors.fill: parent
-
-                        Rectangle {
-                            width: sparkline.width
-                            height: Theme.dividerWidth
-                            y: gridLine.lineY - height / 2
-                            color: Theme.outlineVariant
-                        }
-
-                        StyledText {
-                            anchors.right: parent.right
-                            y: Math.max(0, Math.min(parent.height - height, gridLine.lineY - height / 2))
-                            text: chartArea.label(chartArea.scaleMax * gridLine.modelData)
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.onSurfaceVariant
-                        }
-                    }
-                }
-
-                DSparkline {
-                    id: sparkline
-                    // As DMS's battery history chart: lines inset a little, straight segments
-                    // (a smoothed curve can rise above the real peak).
-                    y: Theme.spacingXS
-                    width: parent.width - chartArea.axisWidth - Theme.spacingS
-                    height: parent.height - Theme.spacingXS * 2
-                    insetTop: 0
-                    insetBottom: 0
-                    curved: false
-                    values: root.stats ? root.stats.values : []
-                    xValues: root.stats ? root.stats.times : []
-                    // From the first point shown, so a short history still spans the card.
-                    minimumX: root.stats ? root.stats.since : 0
-                    maximumX: root.now
-                    minimum: 0
-                    maximum: chartArea.scaleMax
-                    lineColor: root.accent
-                }
+                points: root.stats ? root.stats.times.map((t, i) => ({
+                            t: t,
+                            watts: root.stats.values[i],
+                            direction: root.stats.direction
+                        })) : []
+                rangeStart: root.stats ? root.stats.since : 0
+                rangeEnd: root.now
+                maxGapMs: root.daemon ? root.daemon.maxGapMs : 60000
             }
         }
     }

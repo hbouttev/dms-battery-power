@@ -17,6 +17,8 @@ First version.
 - A popout with the recent power (average, peak, and an optional chart), the battery's health
   and capacity, other devices' batteries, each battery when there are several, and the power
   profile. The voltage, current, temperature and charge cycles are under *Details*.
+- A history chart in the settings: the last 10 minutes, with times and the value under the
+  pointer.
 - Click actions for this popout, DMS's battery popout, the power profile and the process list.
 - The remaining time is hidden when it does not match the reading, such as DMS's stale
   estimate when the charge stops at a limit.

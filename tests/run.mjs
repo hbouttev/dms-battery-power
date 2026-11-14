@@ -246,6 +246,41 @@ test("rounds the chart's scale above the peak", () => {
     assert.equal(P.chartScale(0), 0.15);
 });
 
+test("splits the chart into lines", () => {
+    const p = (t, watts, direction) => ({ t, watts, direction });
+    const segments = P.chartSegments([p(0, 5, "discharging"), p(5, 6, "discharging"), p(10, 40, "charging"), p(15, 41, "charging"), p(100, 42, "charging")], 20);
+    assert.equal(segments.length, 3);
+    assert.deepEqual(segments[0], { kind: "discharging", times: [0, 5], values: [5, 6] });
+    // Joined to the last discharging point, so the line has no hole.
+    assert.deepEqual(segments[1], { kind: "charging", times: [5, 10, 15], values: [6, 40, 41] });
+    // After missing readings: a hole.
+    assert.deepEqual(segments[2], { kind: "charging", times: [100], values: [42] });
+    assert.equal(P.chartPeak([p(0, 5, "idle"), p(1, 9, "charging")]), 9);
+    assert.equal(P.chartPeak([]), 0);
+});
+
+test("places the time axis labels on round local times", () => {
+    assert.equal(P.timeTickStep(10 * 60000, 600, 50), 60000);
+    assert.equal(P.timeTickStep(10 * 60000, 200, 50), 5 * 60000);
+    assert.equal(P.timeTickStep(24 * 3600000, 600, 60), 3 * 3600000);
+    // 01:37:30 to 01:44:00 UTC+1, every 2 minutes: 01:38, 01:40, 01:42, 01:44
+    const hour = 3600000;
+    const start = Date.UTC(2026, 10, 14, 0, 37, 30);
+    assert.deepEqual(P.timeTicks(start, start + 6.5 * 60000, 2 * 60000, hour).map(t => new Date(t + hour).toISOString().slice(11, 16)), ["01:38", "01:40", "01:42", "01:44"]);
+});
+
+test("reads UPower's rate history", () => {
+    assert.equal(P.upowerObjectPath("BAT1"), "/org/freedesktop/UPower/devices/battery_BAT1");
+    assert.equal(P.upowerObjectPath("macsmc-battery"), "/org/freedesktop/UPower/devices/battery_macsmc_battery");
+    assert.equal(P.upowerObjectPath("/sys/devices/x/power_supply/BAT0/"), "/org/freedesktop/UPower/devices/battery_BAT0");
+    assert.equal(P.upowerObjectPath(""), "");
+    const points = P.parseUPowerHistory("([(uint32 1794618067, 4.7702, uint32 0), (1794617947, 4.052994285714286, 2), (1794617797, 40.2, 1), (1794617692, 0.0, 4)],)");
+    assert.deepEqual(points.map(p => p.t / 1000), [1794617692, 1794617797, 1794617947, 1794618067]);
+    assert.deepEqual(points.map(p => p.direction), ["idle", "charging", "discharging", "discharging"]);
+    close(points[2].watts, 4.052994285714286);
+    assert.deepEqual(P.parseUPowerHistory("Error: GDBus.Error"), []);
+});
+
 test("reserves two integer digits", () => {
     assert.equal(P.reserveTwoDigits("8.4W"), "08.4W");
     assert.equal(P.reserveTwoDigits("+8,44 W"), "+08,44 W");

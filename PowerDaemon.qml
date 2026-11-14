@@ -61,6 +61,8 @@ PluginComponent {
         return P.averageOfLast(history, averageCount) ?? sample.watts;
     }
     readonly property var stats: P.recentStats(history, updatedAt)
+    // Longer than this between two readings, the readings paused: charts leave a hole.
+    readonly property real maxGapMs: Math.max(15, intervalSeconds * 3) * 1000
 
     readonly property bool polling: consumerCount > 0
     property int consumerCount: 0
