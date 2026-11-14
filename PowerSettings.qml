@@ -315,6 +315,7 @@ PluginSettings {
         // Loaded a moment after the page opens, once it has settled, so the week is usually
         // there before it is asked for.
         active: historyCard.fromUPower || prefetchTimer.done
+        live: historyCard.fromUPower
     }
 
     Timer {

@@ -39,8 +39,9 @@ read.
 ## Requirements
 
 - DMS 2.1.1 or later.
-- Linux, on a laptop with a battery. Nothing else to install: the settings page's longer
-  history uses `gdbus`, which comes with GLib.
+- Linux, on a laptop with a battery.
+- `gdbus`, which comes with GLib, for the settings page's week of history. Without it, the rest
+  works and that chart says what is missing.
 
 Tested on a Framework Laptop 13 with CachyOS and DMS 2.1.2.
 
@@ -109,12 +110,12 @@ minutes from the plugin's readings, or the past week from UPower's history, 2 ho
 (move with the arrows, by dragging, or by scrolling sideways). The line is the power drawn from
 the battery; charging and plugged-in stretches are shaded behind it, so a charge does not
 flatten the scale. UPower records its rate about every 30 seconds, from the design voltage; the
-plugin asks for it with `gdbus` (UPower answers without root), only while that chart shows it:
-the week once, then the last minutes every minute. The readings pause with the pill, so the
-10-minute chart can start late or have holes. The battery's temperature and charge cycles are
-read only while the popout shows its details, and only when the driver reports them; so are the
-voltage and current of batteries read from `power_now`. *Details* stays open or closed as you
-leave it.
+plugin asks for it with `gdbus` (UPower answers without root), only while the settings page is
+open: the week a moment after it opens, then the last minutes every minute while that chart
+shows it. The readings pause with the pill, so the 10-minute chart can start late or have
+holes. The battery's temperature and charge cycles are read only while the popout shows its
+details, and only when the driver reports them; so are the voltage and current of batteries
+read from `power_now`. *Details* stays open or closed as you leave it.
 
 ## IPC
 

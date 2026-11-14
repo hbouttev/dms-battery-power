@@ -4,8 +4,8 @@ import "logic/Power.js" as P
 
 // A battery's rate history, as UPower records it: about every 30 seconds, from the design
 // voltage, over days. Read with gdbus, since UPower answers GetHistory without root and
-// plugins have no D-Bus API of their own. While active: the whole span once, then the last
-// minutes every minute, added to it.
+// plugins have no D-Bus API of their own. Once active: the whole span, then, while live, the
+// last minutes every minute, added to it.
 Item {
     id: root
 
@@ -13,6 +13,8 @@ Item {
     // A week, as DMS's battery history.
     property int spanSeconds: 604800
     property bool active: false
+    // Kept up to date while shown.
+    property bool live: false
 
     // UPower averages the points down to the number asked: one per 30 seconds keeps its own.
     readonly property int pointSeconds: 30
@@ -33,6 +35,7 @@ Item {
             return;
         const seconds = points.length > 0 ? recentSeconds : spanSeconds;
         proc.recent = points.length > 0;
+        proc.path = objectPath;
         proc.exited = false;
         proc.outputDone = false;
         proc.started = false;
@@ -42,27 +45,36 @@ Item {
         watchdog.restart();
     }
 
-    function _finish(ok, text, recent) {
+    function _finish(ok, text) {
         watchdog.stop();
+        // Fetched for the battery shown before: ask again for this one.
+        if (proc.path !== objectPath) {
+            Qt.callLater(refresh);
+            return;
+        }
         fetchedAt = Date.now();
         // A failed recent fetch keeps what is loaded.
         failed = !ok && points.length === 0;
         if (!ok)
             return;
         const fetched = P.parseUPowerHistory(text);
-        points = recent ? P.mergeHistory(points, fetched, fetchedAt - spanSeconds * 1000) : fetched;
+        points = proc.recent ? P.mergeHistory(points, fetched, fetchedAt - spanSeconds * 1000) : fetched;
     }
 
     onActiveChanged: refresh()
     onObjectPathChanged: {
         points = [];
+        failed = false;
+        fetchedAt = 0;
         refresh();
     }
 
+    // Also on start, to catch up when shown after a while.
     Timer {
         interval: 60000
         repeat: true
-        running: root.active
+        triggeredOnStart: true
+        running: root.active && root.live
         onTriggered: root.refresh()
     }
 
@@ -73,7 +85,7 @@ Item {
         onTriggered: {
             proc.reported = true;
             proc.running = false;
-            root._finish(false, "", proc.recent);
+            root._finish(false, "");
         }
     }
 
@@ -86,6 +98,7 @@ Item {
         property bool outputDone: false
         property bool started: false
         property bool recent: false
+        property string path: ""
         // Set once reported, so a command the watchdog stopped reports nothing more.
         property bool reported: true
 
@@ -93,7 +106,7 @@ Item {
             if (reported || !exited || !outputDone)
                 return;
             reported = true;
-            root._finish(exitCode === 0, output.text || "", recent);
+            root._finish(exitCode === 0, output.text || "");
         }
 
         stdout: StdioCollector {
@@ -113,7 +126,7 @@ Item {
                 return;
             reported = true;
             root.missingTool = true;
-            root._finish(false, "", recent);
+            root._finish(false, "");
         }
 
         onExited: (code, status) => {
