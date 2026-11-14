@@ -194,8 +194,11 @@ PluginComponent {
         pillClickAction = action;
     }
 
-    // Opens one of DMS's popouts under this pill, the way DMS opens it under its own pills.
-    function openShellPopout(loader, trigger) {
+    // Opens one of DMS's popouts under this pill, the way DMS opens it under its own pills
+    // (mode "click" or "hover"). Through its loader: DMS loads these popouts on demand, and
+    // popoutService.toggleBattery() and toggleProcessList() do nothing until one of DMS's own
+    // pills has loaded them.
+    function openShellPopout(loader, trigger, mode = "click") {
         if (!loader)
             return;
         loader.active = true;
@@ -206,8 +209,12 @@ PluginComponent {
                 return;
             popout.setTriggerPosition(anchor.trigger.x, anchor.trigger.y, anchor.trigger.width, anchor.section, anchor.screen, anchor.position, anchor.thickness, anchor.spacing, anchor.config, root);
             if (typeof popout.prepareForTrigger === "function")
-                popout.prepareForTrigger(trigger, "click");
-            PopoutManager.requestPopout(popout, undefined, `${popoutTriggerId}:${trigger}`);
+                popout.prepareForTrigger(trigger, mode);
+            const triggerId = `${popoutTriggerId}:${trigger}`;
+            if (mode === "hover")
+                PopoutManager.requestHoverPopout(popout, undefined, triggerId);
+            else
+                PopoutManager.requestPopout(popout, undefined, triggerId);
         };
         if (loader.item)
             show();
@@ -215,10 +222,28 @@ PluginComponent {
             Qt.callLater(show);
     }
 
+    // Called by DMS on hover when the bar opens popouts on hover. PluginComponent's own runs the
+    // click action, which would switch the power profile or open the settings on hover: this
+    // opens the popout a left click opens, or this widget's popout when the click opens none.
+    function triggerHoverPopout() {
+        switch (leftAction) {
+        case "battery":
+            openShellPopout(popoutService?.batteryPopoutLoader, "battery", "hover");
+            return;
+        case "processes":
+            openShellPopout(popoutService?.processListPopoutLoader, "processes", "hover");
+            return;
+        }
+        // PluginComponent's popout, which it does not expose by name.
+        const popout = Array.from(children).find(child => child.pluginContent !== undefined);
+        if (popout && positionPopout())
+            PopoutManager.requestHoverPopout(popout, undefined, popoutTriggerId);
+    }
+
     // Same as a right click on DMS's battery pill.
     function cycleProfile() {
         if (!PowerProfileWatcher.available) {
-            ToastService.showError(I18n.trFor("batteryPower", "power-profiles-daemon not available"));
+            ToastService?.showError(I18n.trFor("batteryPower", "power-profiles-daemon not available"));
             return;
         }
         PowerProfileWatcher.cycleProfile();

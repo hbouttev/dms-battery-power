@@ -402,7 +402,7 @@ Column {
                 currentIndex: profiles.indexOf(PowerProfileWatcher.currentProfile)
                 onSelectionChanged: (index, selected) => {
                     if (selected && !PowerProfileWatcher.applyProfile(profiles[index]))
-                        ToastService.showError(I18n.trFor("batteryPower", "Failed to set power profile"));
+                        ToastService?.showError(I18n.trFor("batteryPower", "Failed to set power profile"));
                 }
             }
         }

@@ -21,6 +21,7 @@ First version.
   minutes from the plugin's readings, or the past week from UPower's history, 2 hours at a
   time. Charging and plugged-in stretches are shaded behind the power drawn.
 - Click actions for this popout, DMS's battery popout, the power profile and the process list.
+  With the bar's hover popouts, hovering opens the popout a click opens, or this one.
 - The remaining time is hidden when it does not match the reading, such as DMS's stale
   estimate when the charge stops at a limit.
 - The plug shows only when a charger is online: UPower can miss an unplug and keep saying
