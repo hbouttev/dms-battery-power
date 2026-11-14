@@ -27,6 +27,10 @@ the voltage was 15.9 V at 58% and 16.9 V at 85%: UPower's rate read 1.5% and 8% 
 Batteries that report their power (`power_now`) give UPower the right value: for them, the
 difference is only how often it is read.
 
+UPower can also miss the charger being unplugged, when the kernel sends no event for it: it
+then says plugged in until the next plug, and DMS's battery widget with it. When UPower says
+plugged in while the battery discharges, this plugin checks the chargers' `online` files.
+
 This plugin reads `power_now`, or `current_now` × `voltage_now`, and `status` from
 `/sys/class/power_supply/<battery>` itself, at the interval you choose. It finds the batteries
 through UPower, as DMS does, and falls back to UPower's rate when the sysfs files cannot be

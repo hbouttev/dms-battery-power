@@ -39,7 +39,7 @@ PluginSettings {
 
             StyledText {
                 width: parent.width
-                text: root.daemon ? root.texts.directionLabel(root.daemon.sample, BatteryService.isPluggedIn) : ""
+                text: root.daemon ? root.texts.directionLabel(root.daemon.sample, root.daemon.pluggedIn) : ""
                 font.pixelSize: Theme.fontSizeSmall
                 font.weight: Theme.fontWeightMedium
                 color: Theme.primary

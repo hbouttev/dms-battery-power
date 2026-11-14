@@ -80,7 +80,9 @@ PluginComponent {
         }).slice(0, -1)}\nW`;
     }
     readonly property bool powerIconShown: segment === "plug" || (segment !== "none" && showPowerIcon)
-    readonly property bool plugIcon: segment === "plug" || (segment === "value" && P.usesPlugIcon(sample.direction, BatteryService.isPluggedIn))
+    // The daemon's pluggedIn, which corrects UPower when it missed an unplug. The battery part
+    // below keeps BatteryService's, as DMS's battery pill does.
+    readonly property bool plugIcon: segment === "plug" || (segment === "value" && P.usesPlugIcon(sample.direction, daemon ? daemon.pluggedIn : BatteryService.isPluggedIn))
     readonly property string powerIcon: plugIcon ? "power" : "bolt"
     readonly property color powerIconColor: {
         if (segment === "unavailable")

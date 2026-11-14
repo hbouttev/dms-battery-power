@@ -23,3 +23,5 @@ First version.
 - Click actions for this popout, DMS's battery popout, the power profile and the process list.
 - The remaining time is hidden when it does not match the reading, such as DMS's stale
   estimate when the charge stops at a limit.
+- The plug shows only when a charger is online: UPower can miss an unplug and keep saying
+  plugged in.

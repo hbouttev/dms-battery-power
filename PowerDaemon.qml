@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 import qs.Common
 import qs.Modules.Plugins
 import qs.Services
@@ -64,6 +65,56 @@ PluginComponent {
     // Longer than this between two readings, the readings paused: charts leave a hole.
     readonly property real maxGapMs: Math.max(15, intervalSeconds * 3) * 1000
 
+    // ---- Charger ------------------------------------------------------------------------
+
+    // UPower can miss the charger being unplugged (the kernel sent no event) and then says
+    // plugged in until the next plug. When it says plugged in while the battery discharges,
+    // which a charge limit also does, the chargers' online files settle it. Otherwise
+    // nothing more is read.
+    readonly property bool checkCharger: BatteryService.isPluggedIn && sample.direction === "discharging"
+    readonly property string chargerKey: UPower.devices.values.filter(d => d.type === UPowerDeviceType.LinePower).map(d => P.supplyDirectory(d.nativePath)).filter(dir => dir !== "").join("\n")
+    // online by charger directory, as read
+    property var _chargerOnline: ({})
+    // true or false once read, null when unknown
+    readonly property var chargerOnline: {
+        const values = Object.keys(_chargerOnline).map(dir => _chargerOnline[dir]);
+        return values.length === 0 ? null : values.some(online => online);
+    }
+    readonly property bool pluggedIn: BatteryService.isPluggedIn && !(checkCharger && chargerOnline === false)
+
+    function refreshChargers() {
+        for (let i = 0; i < chargers.count; i++)
+            chargers.objectAt(i).reload();
+    }
+
+    onCheckChargerChanged: {
+        if (!checkCharger)
+            return;
+        _chargerOnline = {};
+        refreshChargers();
+    }
+
+    onPluggedInChanged: {
+        if (!pluggedIn && BatteryService.isPluggedIn)
+            console.warn("batteryPower: UPower says plugged in, but no charger is online in sysfs: showing the laptop as unplugged");
+    }
+
+    Instantiator {
+        id: chargers
+        model: root.chargerKey ? root.chargerKey.split("\n") : []
+
+        delegate: FileView {
+            required property string modelData
+            path: `${modelData}/online`
+            printErrors: false
+            onLoaded: {
+                const next = Object.assign({}, root._chargerOnline);
+                next[modelData] = P.parseInteger(text()) === 1;
+                root._chargerOnline = next;
+            }
+        }
+    }
+
     readonly property bool polling: consumerCount > 0
     property int consumerCount: 0
     property var _consumers: ({})
@@ -126,6 +177,7 @@ PluginComponent {
             polling: polling,
             intervalSeconds: intervalSeconds,
             source: source,
+            pluggedIn: pluggedIn,
             updatedAt: updatedAt > 0 ? new Date(updatedAt).toISOString() : null,
             available: sample.available,
             direction: sample.direction,
@@ -203,6 +255,8 @@ PluginComponent {
             root.refresh();
             if (root.wantsDetails)
                 root.refreshDetails();
+            if (root.checkCharger)
+                root.refreshChargers();
         }
     }
 

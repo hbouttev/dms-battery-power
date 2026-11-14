@@ -32,7 +32,8 @@ Column {
     readonly property var stats: daemon ? daemon.stats : null
     readonly property real now: daemon ? daemon.updatedAt : 0
     readonly property bool charging: sample.direction === "charging"
-    readonly property bool plugIcon: P.usesPlugIcon(sample.direction, BatteryService.isPluggedIn)
+    readonly property bool pluggedIn: daemon ? daemon.pluggedIn : BatteryService.isPluggedIn
+    readonly property bool plugIcon: P.usesPlugIcon(sample.direction, pluggedIn)
     readonly property bool levelLow: BatteryService.isLowBattery && !BatteryService.isCharging
     readonly property color accent: charging ? Theme.tertiary : Theme.primary
     readonly property var readings: daemon ? daemon.readings : []
@@ -230,7 +231,7 @@ Column {
 
                 StyledText {
                     width: parent.width
-                    text: root.texts.directionLabel(root.sample, BatteryService.isPluggedIn)
+                    text: root.texts.directionLabel(root.sample, root.pluggedIn)
                     font.pixelSize: Theme.fontSizeSmall
                     font.weight: Theme.fontWeightMedium
                     color: root.accent
