@@ -21,8 +21,9 @@ power in the bar: what the laptop draws from the battery, or what the charger pu
 DMS's battery widget can show the charge or discharge rate, from UPower. UPower refreshes that
 rate only about every 30 seconds, and for batteries that report a current but no power (many
 laptops, Framework ones among them), it multiplies the current by the battery's design voltage
-rather than the live one. On a Framework Laptop 13, that is 15.64 V instead of about 15.9 V,
-so the rate reads about 1.5% low.
+rather than the live one. The live voltage follows the charge, so the rate is too low on a
+well-charged battery and too high on a low one. On a Framework Laptop 13 (15.64 V design),
+the voltage was 15.9 V at 58% and 16.9 V at 85%: UPower's rate read 1.5% and 8% low.
 
 This plugin reads `power_now`, or `current_now` × `voltage_now`, and `status` from
 `/sys/class/power_supply/<battery>` itself, at the interval you choose. It finds the batteries

@@ -282,7 +282,7 @@ Column {
             }
 
             // The power from 0 to a round scale, with lines and labels at the top, the half and
-            // 0, so the chart can be read without the tiles.
+            // 0, laid out like DMS's battery history chart (Settings, Battery).
             Item {
                 id: chartArea
                 readonly property real scaleMax: P.chartScale(root.stats ? root.stats.peak : 0)
@@ -340,12 +340,14 @@ Column {
 
                 DSparkline {
                     id: sparkline
-                    // Room above and below for the labels centered on the top and 0 lines.
-                    y: Theme.fontSizeSmall / 2
+                    // As DMS's battery history chart: lines inset a little, straight segments
+                    // (a smoothed curve can rise above the real peak).
+                    y: Theme.spacingXS
                     width: parent.width - chartArea.axisWidth - Theme.spacingS
-                    height: parent.height - Theme.fontSizeSmall
+                    height: parent.height - Theme.spacingXS * 2
                     insetTop: 0
                     insetBottom: 0
+                    curved: false
                     values: root.stats ? root.stats.values : []
                     xValues: root.stats ? root.stats.times : []
                     // From the first point shown, so a short history still spans the card.
