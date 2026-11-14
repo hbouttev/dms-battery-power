@@ -140,6 +140,8 @@ PluginSettings {
                         return `${time} · ${root.texts.watts(point.watts)} · ${root.texts.historyState(point.direction)}`;
                     }
                     if (historyCard.fromUPower) {
+                        if (upowerHistory.missingTool)
+                            return I18n.trFor("batteryPower", "UPower's history needs gdbus, which comes with GLib");
                         if (upowerHistory.failed)
                             return I18n.trFor("batteryPower", "UPower's history is not available");
                         if (historyCard.points.length === 0)
@@ -159,6 +161,7 @@ PluginSettings {
 
             PowerChart {
                 id: historyChart
+                visible: historyCard.points.length > 0
                 width: parent.width
                 height: Theme.iconButtonSize * 4
                 points: historyCard.points

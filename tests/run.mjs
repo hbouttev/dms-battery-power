@@ -243,7 +243,7 @@ test("rounds the chart's scale above the peak", () => {
     assert.equal(P.chartScale(9.6), 15);
     assert.equal(P.chartScale(71), 80);
     assert.equal(P.chartScale(0.4), 0.5);
-    assert.equal(P.chartScale(0), 0.15);
+    assert.equal(P.chartScale(0), 0.2);
 });
 
 test("splits the chart into lines", () => {

@@ -504,7 +504,8 @@ function showsTime(direction, isCharging) {
  * @returns {number}
  */
 function chartScale(peak) {
-    const target = Math.max(peak, 0.1) * 1.05;
+    // At least 0.2 W, so the half label stays round.
+    const target = Math.max(peak, 0.15) * 1.05;
     const magnitude = Math.pow(10, Math.floor(Math.log10(target)));
     for (const step of [1, 1.5, 2, 3, 4, 5, 6, 8, 10]) {
         if (step * magnitude >= target)

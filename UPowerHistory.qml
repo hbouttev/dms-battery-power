@@ -18,15 +18,18 @@ Item {
     property var points: []
     property real fetchedAt: 0
     property bool failed: false
+    // gdbus is not installed: no use asking again.
+    property bool missingTool: false
     readonly property bool loading: proc.running
 
     readonly property string objectPath: P.upowerObjectPath(nativePath)
 
     function refresh() {
-        if (!active || !objectPath || proc.running)
+        if (!active || !objectPath || proc.running || missingTool)
             return;
         proc.exited = false;
         proc.outputDone = false;
+        proc.started = false;
         proc.reported = false;
         proc.command = ["gdbus", "call", "--system", "--dest", "org.freedesktop.UPower", "--object-path", objectPath, "--method", "org.freedesktop.UPower.Device.GetHistory", "rate", String(spanSeconds), String(resolution)];
         proc.running = true;
@@ -72,6 +75,7 @@ Item {
         property int exitCode: -1
         property bool exited: false
         property bool outputDone: false
+        property bool started: false
         // Set once reported, so a command the watchdog stopped reports nothing more.
         property bool reported: true
 
@@ -88,6 +92,18 @@ Item {
                 proc.outputDone = true;
                 proc.report();
             }
+        }
+
+        onStarted: started = true
+
+        // A command that cannot start (gdbus not installed) stops running without starting
+        // or exiting: report it at once, not after the watchdog.
+        onRunningChanged: {
+            if (running || started || reported)
+                return;
+            reported = true;
+            root.missingTool = true;
+            root._finish(false, "");
         }
 
         onExited: (code, status) => {

@@ -24,6 +24,8 @@ laptops, Framework ones among them), it multiplies the current by the battery's 
 rather than the live one. The live voltage follows the charge, so the rate is too low on a
 well-charged battery and too high on a low one. On a Framework Laptop 13 (15.64 V design),
 the voltage was 15.9 V at 58% and 16.9 V at 85%: UPower's rate read 1.5% and 8% low.
+Batteries that report their power (`power_now`) give UPower the right value: for them, the
+difference is only how often it is read.
 
 This plugin reads `power_now`, or `current_now` × `voltage_now`, and `status` from
 `/sys/class/power_supply/<battery>` itself, at the interval you choose. It finds the batteries
