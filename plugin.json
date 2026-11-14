@@ -14,5 +14,5 @@
     "settings": "./PowerSettings.qml",
     "requires_dms": ">=2.1.1",
     "dependencies": [],
-    "permissions": ["settings_read", "settings_write"]
+    "permissions": ["settings_read", "settings_write", "process"]
 }

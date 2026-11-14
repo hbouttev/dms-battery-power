@@ -33,7 +33,8 @@ read.
 ## Requirements
 
 - DMS 2.1.1 or later.
-- Linux, on a laptop with a battery. Nothing else to install.
+- Linux, on a laptop with a battery. Nothing else to install: the settings page's longer
+  history uses `gdbus`, which comes with GLib.
 
 Tested on a Framework Laptop 13 with CachyOS and DMS 2.1.2.
 
@@ -92,15 +93,19 @@ unit below.
 ## When it reads
 
 Only while someone looks: a pill on a visible bar (an auto-hidden bar pauses it), its popout,
-or the settings page. It starts no process: the files are read in the shell, off its UI thread,
-with Quickshell's `FileView`. When the charger is plugged in or out, it reads again a moment
+or the settings page. It starts no process for that: the files are read in the shell, off its UI
+thread, with Quickshell's `FileView`. When the charger is plugged in or out, it reads again a moment
 later instead of waiting for the next tick.
 
 The popout's chart covers the last 10 minutes, or the time since the last plug or unplug. The
-settings page has a larger chart of the last 10 minutes, with times and the value under the
-pointer. The readings pause with the pill, so the charts can start late or have holes. The battery's
+settings page has a larger chart, with times and the value under the pointer: the last 10
+minutes from the plugin's readings, or the last hour or day from UPower's history. UPower
+records its rate about every 30 seconds, from the design voltage; the plugin asks for it with
+`gdbus` (UPower answers without root), only while that chart shows it, and once a minute. The
+readings pause with the pill, so the 10-minute chart can start late or have holes. The battery's
 temperature and charge cycles are read only while the popout shows its details, and only when
-the driver reports them; so are the voltage and current of batteries read from `power_now`. *Details* stays open or closed as you leave it.
+the driver reports them; so are the voltage and current of batteries read from `power_now`.
+*Details* stays open or closed as you leave it.
 
 ## IPC
 

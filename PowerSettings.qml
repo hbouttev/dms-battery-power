@@ -58,14 +58,24 @@ PluginSettings {
 
     // ---- History ------------------------------------------------------------------------
 
+    // The last 10 minutes from the plugin's own readings, or the last hour or day from
+    // UPower's history, which is less precise but goes back further.
     DCard {
         id: historyCard
 
-        readonly property real rangeEnd: root.daemon ? root.daemon.updatedAt : Date.now()
-        readonly property real rangeStart: rangeEnd - P.HISTORY_WINDOW_MS
-        readonly property var points: root.daemon ? root.daemon.history : []
+        // 0: the last 10 minutes, 1: the last hour, 2: the last 24 hours
+        property int range: 0
+        readonly property bool fromUPower: range > 0
+        readonly property real spanMs: [P.HISTORY_WINDOW_MS, 3600000, 86400000][range]
+        readonly property real rangeEnd: {
+            if (fromUPower)
+                return upowerHistory.fetchedAt > 0 ? upowerHistory.fetchedAt : Date.now();
+            return root.daemon && root.daemon.updatedAt > 0 ? root.daemon.updatedAt : Date.now();
+        }
+        readonly property real rangeStart: rangeEnd - spanMs
+        readonly property var points: fromUPower ? upowerHistory.points : (root.daemon ? root.daemon.history : [])
         // The readings pause while nothing shows them, so the window can start late.
-        readonly property bool partial: points.length === 0 || points[0].t > rangeStart + (root.daemon?.maxGapMs ?? 0)
+        readonly property bool partial: !fromUPower && (points.length === 0 || points[0].t > rangeStart + (root.daemon?.maxGapMs ?? 0))
         readonly property string timeFormat: SettingsData.use24HourClock !== false ? "HH:mm" : "h:mm AP"
 
         width: parent.width
@@ -77,12 +87,44 @@ PluginSettings {
             width: parent.width
             spacing: Theme.spacingS
 
-            StyledText {
+            Item {
                 width: parent.width
-                text: I18n.trFor("batteryPower", "History")
-                font.pixelSize: Theme.fontSizeSmall
-                font.weight: Theme.fontWeightMedium
-                color: Theme.primary
+                height: rangeGroup.height
+
+                StyledText {
+                    anchors.left: parent.left
+                    anchors.right: rangeGroup.left
+                    anchors.rightMargin: Theme.spacingS
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: I18n.trFor("batteryPower", "History")
+                    font.pixelSize: Theme.fontSizeSmall
+                    font.weight: Theme.fontWeightMedium
+                    color: Theme.primary
+                    elide: Text.ElideRight
+                }
+
+                DButtonGroup {
+                    id: rangeGroup
+                    anchors.right: parent.right
+                    size: "small"
+                    checkEnabled: false
+                    model: [
+                        {
+                            text: I18n.trFor("batteryPower", "10 min")
+                        },
+                        {
+                            text: I18n.trFor("batteryPower", "1 h")
+                        },
+                        {
+                            text: I18n.trFor("batteryPower", "24 h")
+                        }
+                    ]
+                    currentIndex: historyCard.range
+                    onSelectionChanged: (index, selected) => {
+                        if (selected)
+                            historyCard.range = index;
+                    }
+                }
             }
 
             // The point under the pointer, otherwise what the chart covers.
@@ -91,8 +133,18 @@ PluginSettings {
                 text: {
                     const point = historyChart.hoverPoint;
                     if (point) {
-                        const time = new Date(point.t).toLocaleTimeString(I18n.locale(), historyCard.timeFormat.replace("mm", "mm:ss"));
+                        const date = new Date(point.t);
+                        let time = date.toLocaleTimeString(I18n.locale(), historyCard.fromUPower ? historyCard.timeFormat : historyCard.timeFormat.replace("mm", "mm:ss"));
+                        if (historyCard.range === 2)
+                            time = `${date.toLocaleDateString(I18n.locale(), "MMM d")} ${time}`;
                         return `${time} · ${root.texts.watts(point.watts)} · ${root.texts.historyState(point.direction)}`;
+                    }
+                    if (historyCard.fromUPower) {
+                        if (upowerHistory.failed)
+                            return I18n.trFor("batteryPower", "UPower's history is not available");
+                        if (historyCard.points.length === 0)
+                            return upowerHistory.loading ? I18n.trFor("batteryPower", "Loading…") : I18n.trFor("batteryPower", "No history yet");
+                        return historyCard.range === 1 ? I18n.trFor("batteryPower", "Last hour") : I18n.trFor("batteryPower", "Last 24 hours");
                     }
                     if (!historyCard.partial)
                         return I18n.trFor("batteryPower", "Last 10 minutes");
@@ -112,9 +164,20 @@ PluginSettings {
                 points: historyCard.points
                 rangeStart: historyCard.rangeStart
                 rangeEnd: historyCard.rangeEnd
-                maxGapMs: root.daemon ? root.daemon.maxGapMs : 60000
+                // UPower records a point when the rate changes, at least every few minutes
+                // while it runs: longer is a suspend or a shutdown.
+                maxGapMs: historyCard.fromUPower ? 15 * 60000 : (root.daemon ? root.daemon.maxGapMs : 60000)
                 timeAxis: true
                 hoverable: true
+            }
+
+            StyledText {
+                width: parent.width
+                visible: historyCard.fromUPower
+                text: I18n.trFor("batteryPower", "From UPower's history, which records the rate about every 30 seconds from the battery's design voltage: less precise than the last 10 minutes.")
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.onSurfaceVariant
+                wrapMode: Text.Wrap
             }
 
             StyledText {
@@ -126,6 +189,17 @@ PluginSettings {
                 wrapMode: Text.Wrap
             }
         }
+    }
+
+    UPowerHistory {
+        id: upowerHistory
+        // Not drawn: hidden, so the page's column leaves no gap for it.
+        visible: false
+        // The battery the plugin reads; the first one when it adds several up.
+        nativePath: root.daemon?.devices?.[0]?.nativePath ?? ""
+        spanSeconds: historyCard.range === 2 ? 86400 : 3600
+        resolution: historyCard.range === 2 ? 480 : 240
+        active: historyCard.fromUPower
     }
 
     // ---- Reading --------------------------------------------------------------------
