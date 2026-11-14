@@ -284,8 +284,12 @@ test("clips the points to a window, reaching its edges", () => {
     // Across a change of direction, the edge keeps the inside value.
     assert.equal(clipped[3].watts, 6);
     assert.equal(clipped[3].direction, "discharging");
+    assert.deepEqual(clipped.map(q => q.edge === true), [true, false, false, true]);
     // A window between two readings.
     assert.deepEqual(P.clipToRange(points, 12, 18, 15).map(q => q.t), [12, 18]);
+    // Windows before and after all the points.
+    assert.deepEqual(P.clipToRange(points, -20, -10, 15), []);
+    assert.deepEqual(P.clipToRange(points, 40, 50, 15), []);
     // Readings too far apart: nothing to join.
     assert.deepEqual(P.clipToRange(points, 12, 18, 5), []);
     // Unless the earlier one is plugged in, which UPower records once.

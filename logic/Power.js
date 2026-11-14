@@ -519,6 +519,7 @@ function chartScale(peak) {
  * @property {number} t      time, ms since the epoch
  * @property {number} watts  magnitude
  * @property {Direction} direction
+ * @property {boolean} [edge] added on a window's edge by clipToRange, not a reading
  */
 
 /**
@@ -623,21 +624,25 @@ function chartBands(points, maxGapMs, maxIdleGapMs) {
  * @returns {ChartPoint[]}
  */
 function clipToRange(points, start, end, maxGapMs, maxIdleGapMs) {
+    // The first point inside, by bisection: a week of UPower's history is 20 000 points.
+    let lo = 0;
+    let hi = points.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (points[mid].t < start)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    /** @type {ChartPoint | null} */
+    const before = lo > 0 ? points[lo - 1] : null;
     /** @type {ChartPoint[]} */
     const inside = [];
+    let i = lo;
+    for (; i < points.length && points[i].t <= end; i++)
+        inside.push(points[i]);
     /** @type {ChartPoint | null} */
-    let before = null;
-    /** @type {ChartPoint | null} */
-    let after = null;
-    for (const p of points) {
-        if (p.t < start)
-            before = p;
-        else if (p.t > end) {
-            after = p;
-            break;
-        } else
-            inside.push(p);
-    }
+    const after = i < points.length ? points[i] : null;
     /**
      * @param {ChartPoint} outer
      * @param {ChartPoint} inner
@@ -647,7 +652,8 @@ function clipToRange(points, start, end, maxGapMs, maxIdleGapMs) {
     const edge = (outer, inner, t) => ({
         t,
         watts: outer.direction === inner.direction ? outer.watts + (inner.watts - outer.watts) * (t - outer.t) / (inner.t - outer.t) : inner.watts,
-        direction: inner.direction
+        direction: inner.direction,
+        edge: true
     });
     /**
      * @param {ChartPoint} from the earlier of two readings
@@ -662,7 +668,8 @@ function clipToRange(points, start, end, maxGapMs, maxIdleGapMs) {
             return [start, end].map(t => ({
                     t,
                     watts: before.watts,
-                    direction: before.direction
+                    direction: before.direction,
+                    edge: true
                 }));
         return [edge(before, after, start), edge(before, after, end)];
     }

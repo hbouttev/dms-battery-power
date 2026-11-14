@@ -45,8 +45,8 @@ Item {
             return null;
         const t = rangeStart + hoverArea.mouseX / Math.max(1, plot.width) * span;
         let best = null;
-        for (const p of points) {
-            if (p.t < rangeStart || p.t > rangeEnd)
+        for (const p of shownPoints) {
+            if (p.edge)
                 continue;
             if (best === null || Math.abs(p.t - t) < Math.abs(best.t - t))
                 best = p;

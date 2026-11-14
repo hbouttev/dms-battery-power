@@ -173,7 +173,7 @@ PluginSettings {
                             if (upowerHistory.failed)
                                 return I18n.trFor("batteryPower", "UPower's history is not available");
                             if (historyCard.points.length === 0)
-                                return upowerHistory.loading ? I18n.trFor("batteryPower", "Loading…") : I18n.trFor("batteryPower", "No history yet");
+                                return upowerHistory.fetchedAt === 0 || upowerHistory.loading ? I18n.trFor("batteryPower", "Loading…") : I18n.trFor("batteryPower", "No history yet");
                             return `${historyCard.stamp(historyCard.rangeStart)} – ${historyCard.stamp(historyCard.rangeEnd)}`;
                         }
                         if (!historyCard.partial)
@@ -220,6 +220,19 @@ PluginSettings {
                         enabled: !historyCard.following
                         onClicked: historyCard.moveTo(historyCard.rangeEnd + historyCard.windowMs)
                     }
+                }
+            }
+
+            // Until the week has loaded, DMS's loading indicator where the chart will be.
+            Item {
+                width: parent.width
+                height: historyChart.height
+                visible: historyCard.fromUPower && historyCard.points.length === 0 && !upowerHistory.failed && (upowerHistory.fetchedAt === 0 || upowerHistory.loading)
+
+                DLoadingIndicator {
+                    anchors.centerIn: parent
+                    size: Theme.iconButtonSize
+                    running: parent.visible
                 }
             }
 
@@ -299,7 +312,17 @@ PluginSettings {
         visible: false
         // The battery the plugin reads; the first one when it adds several up.
         nativePath: root.daemon?.devices?.[0]?.nativePath ?? ""
-        active: historyCard.fromUPower
+        // Loaded a moment after the page opens, once it has settled, so the week is usually
+        // there before it is asked for.
+        active: historyCard.fromUPower || prefetchTimer.done
+    }
+
+    Timer {
+        id: prefetchTimer
+        property bool done: false
+        interval: 1000
+        running: true
+        onTriggered: done = true
     }
 
     // ---- Reading --------------------------------------------------------------------
