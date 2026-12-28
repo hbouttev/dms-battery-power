@@ -284,26 +284,36 @@ PluginComponent {
         PopoutComponent {
             id: popout
 
-            PowerPanel {
+            DFlickable {
+                id: scroller
+                readonly property real screenHeight: root.parentScreen?.height ?? Screen.height
                 width: parent.width
-                daemon: root.daemon
-                active: root.interactionActive
-                showChart: root.showChart
-                withBattery: root.panelWithBattery
-                detailsExpanded: root.detailsExpanded
-                saveDetailsExpanded: expanded => root.pluginService?.savePluginData(root.pluginId, "detailsExpanded", expanded)
-                openSettings: () => root.openSettings()
-                openBattery: () => {
-                    popout.closePopout?.();
-                    root.openShellPopout(root.popoutService?.batteryPopoutLoader, "battery");
-                }
-                openBatterySettings: () => {
-                    popout.closePopout?.();
-                    PopoutService.openSettingsWithTab("battery");
-                }
-                openProcesses: () => {
-                    popout.closePopout?.();
-                    root.openShellPopout(root.popoutService?.processListPopoutLoader, "processes");
+                height: Math.min(contentHeight, screenHeight - Theme.barHeight - Theme.spacingXL * 2 - PopoutMetrics.contentPadding * 2)
+                contentHeight: panel.implicitHeight
+                clip: true
+
+                PowerPanel {
+                    id: panel
+                    width: scroller.width
+                    daemon: root.daemon
+                    active: root.interactionActive
+                    showChart: root.showChart
+                    withBattery: root.panelWithBattery
+                    detailsExpanded: root.detailsExpanded
+                    saveDetailsExpanded: expanded => root.pluginService?.savePluginData(root.pluginId, "detailsExpanded", expanded)
+                    openSettings: () => root.openSettings()
+                    openBattery: () => {
+                        popout.closePopout?.();
+                        root.openShellPopout(root.popoutService?.batteryPopoutLoader, "battery");
+                    }
+                    openBatterySettings: () => {
+                        popout.closePopout?.();
+                        PopoutService.openSettingsWithTab("battery");
+                    }
+                    openProcesses: () => {
+                        popout.closePopout?.();
+                        root.openShellPopout(root.popoutService?.processListPopoutLoader, "processes");
+                    }
                 }
             }
         }
