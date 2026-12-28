@@ -286,9 +286,9 @@ PluginComponent {
 
             DFlickable {
                 id: scroller
-                readonly property real screenHeight: root.parentScreen?.height ?? Screen.height
+                readonly property real maxHeight: (popout.parentPopout?.maxBodyHeight || Infinity) - PopoutMetrics.contentPadding * 2
                 width: parent.width
-                height: Math.min(contentHeight, screenHeight - Theme.barHeight - Theme.spacingXL * 2 - PopoutMetrics.contentPadding * 2)
+                height: Math.min(contentHeight, maxHeight)
                 contentHeight: panel.implicitHeight
                 clip: true
 
