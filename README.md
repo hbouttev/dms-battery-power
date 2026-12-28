@@ -94,8 +94,8 @@ flows through it, so there is nothing to show.
 The battery's colors follow the bar's battery color setting (Primary, Theme, Low and charging
 or Level) and DMS's critical battery animation. One difference: on bars that draw a background
 behind pills, DMS's battery pill turns its whole background red when critical, while this one
-pulses the battery only, since plugins cannot change their pill's background. Vertical bars
-show the number on one line, with at most one decimal, and the unit below.
+pulses only the battery and its text, since plugins cannot change their pill's background.
+Vertical bars show the number on one line, with at most one decimal, and the unit below.
 
 ## When it reads
 

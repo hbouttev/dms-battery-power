@@ -108,7 +108,7 @@ const MAX_PLAUSIBLE_WATTS = 1000;
 /** @type {ClickAction[]} */
 const CLICK_ACTIONS = ["panel", "battery", "profile", "processes", "settings", "none"];
 
-const BATTERY_STYLES = ["none", "icon", "solid", "outline", "ring", "duo"];
+const BATTERY_STYLES = ["none", "icon", "solid", "outline", "arc", "duo"];
 
 const MINUS = "−";
 

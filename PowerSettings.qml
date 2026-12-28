@@ -490,7 +490,7 @@ PluginSettings {
             },
             {
                 label: I18n.trFor("batteryPower", "Circle"),
-                value: "ring"
+                value: "arc"
             },
             {
                 label: I18n.trFor("batteryPower", "Duo (with the network)"),
