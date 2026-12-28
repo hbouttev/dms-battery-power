@@ -242,8 +242,10 @@ Column {
                     spacing: Theme.spacingS
 
                     StyledText {
+                        anchors.left: parent.left
                         width: parent.width - heroActions.width
                         text: root.texts.directionLabel(root.sample, root.pluggedIn)
+                        horizontalAlignment: Text.AlignLeft
                         font.pixelSize: Theme.fontSizeMedium
                         font.weight: Theme.fontWeightMedium
                         color: Theme.surfaceVariantText
@@ -260,6 +262,7 @@ Column {
 
                         StyledText {
                             id: heroNumber
+                            anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
                             text: parent.hasWatts ? parent.label.replace(/ W$/, "") : parent.label
                             font.pixelSize: parent.hasWatts ? Theme.fontSizeDisplayLarge : Theme.fontSizeXXLarge
@@ -443,8 +446,10 @@ Column {
             // ---- Links ----------------------------------------------------------------------
 
             Item {
+                readonly property bool stacked: links.implicitWidth + detailsButton.implicitWidth > width
+
                 width: parent.width
-                height: links.implicitHeight
+                height: detailsButton.y + detailsButton.height
 
                 Row {
                     id: links
@@ -474,6 +479,7 @@ Column {
                     id: detailsButton
                     property bool expanded: root.detailsExpanded
                     anchors.right: parent.right
+                    y: parent.stacked ? links.height : 0
                     visible: root.detailTiles.length > 0
                     variant: "text"
                     text: expanded ? I18n.trFor("batteryPower", "Hide details") : I18n.trFor("batteryPower", "Details")
@@ -534,6 +540,7 @@ Column {
     // ---- Other devices' batteries, as in DMS's battery popout --------------------------------
 
     DCard {
+        id: devicesCard
         readonly property var devices: root.withBattery ? BatteryService.peripheralDevices : []
         width: parent.width
         height: devicesColumn.implicitHeight + pad * 2
@@ -547,7 +554,7 @@ Column {
             spacing: Theme.spacingXS
 
             Repeater {
-                model: root.withBattery ? BatteryService.peripheralDevices : []
+                model: devicesCard.devices
 
                 DeviceBar {
                     required property var modelData
@@ -840,6 +847,7 @@ Column {
                 StyledText {
                     width: parent.width
                     text: tile.value
+                    horizontalAlignment: Text.AlignLeft
                     font.pixelSize: Theme.fontSizeMedium
                     font.weight: Theme.fontWeightBold
                     color: tile.warning ? Theme.error : Theme.surfaceText
@@ -849,6 +857,7 @@ Column {
                 StyledText {
                     width: parent.width
                     text: tile.label
+                    horizontalAlignment: Text.AlignLeft
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.onSurfaceVariant
                     elide: Text.ElideRight
@@ -898,6 +907,7 @@ Column {
                 width: parent.width - deviceIcon.width - deviceLevel.width - parent.spacing * 2
                 anchors.verticalCenter: parent.verticalCenter
                 text: bar.device.name
+                horizontalAlignment: Text.AlignLeft
                 font.weight: Theme.fontWeightMedium
                 color: Theme.surfaceText
                 elide: Text.ElideRight
