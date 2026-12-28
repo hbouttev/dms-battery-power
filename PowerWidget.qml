@@ -95,24 +95,18 @@ PluginComponent {
     // ---- Battery part, as in DMS's battery pill (Modules/DBar/Widgets/Battery.qml) ------
 
     readonly property bool meterStyle: batteryStyle !== "none" && batteryStyle !== "icon"
-    readonly property bool levelColors: (barConfig?.batteryColorMode ?? "theme") === "level"
+    readonly property string batteryColorMode: barConfig?.batteryColorMode ?? SettingsData.barConfigDefault("batteryColorMode")
     readonly property bool noBackground: barConfig?.noBackground ?? false
     readonly property bool critical: SettingsData.batteryCriticalAnimation && BatteryService.isCriticalBattery && !BatteryService.isCharging
     property real criticalPulse: 0
     property int criticalTick: 0
     readonly property color criticalColor: mixColor(Theme.error, Theme.widgetTextColor, criticalPulse)
-    readonly property color batteryIconColor: {
-        if (!BatteryService.batteryAvailable)
-            return Theme.widgetIconColor;
+    readonly property color batteryIconColor: critical ? criticalColor : BatteryService.colorFor(batteryColorMode, BatteryService.batteryLevel, BatteryService.isCharging, Theme.widgetIconColor, BatteryService.isPluggedIn, Theme.widgetActiveIconColor)
+    readonly property color batteryTextColor: {
         if (critical)
             return criticalColor;
-        if (levelColors)
-            return BatteryService.levelColor;
-        if (BatteryService.isLowBattery && !BatteryService.isCharging)
-            return Theme.error;
-        if (BatteryService.isCharging || BatteryService.isPluggedIn)
-            return Theme.primary;
-        return Theme.widgetIconColor;
+        const low = BatteryService.isLowBattery && !BatteryService.isCharging;
+        return low && ["primary", "lowcharging"].includes(batteryColorMode) ? Theme.error : Theme.widgetTextColor;
     }
     readonly property string batteryTimeText: {
         if (!showTime || (timeOnlyOnBattery && BatteryService.isPluggedIn))
@@ -120,20 +114,14 @@ PluginComponent {
         const time = P.showsTime(sample.direction, BatteryService.isCharging) ? BatteryService.formatTimeRemaining() : "Unknown";
         return time !== "Unknown" ? time : "";
     }
-    // The percentage sits inside the meter, except for the icon and duo styles.
+    // The solid and outline meters hold the percentage; it sits beside the other styles.
+    readonly property bool percentBeside: showPercent && !["solid", "outline"].includes(batteryStyle)
     readonly property string batterySideText: {
         if (!batteryShown)
             return "";
-        const percent = `${BatteryService.displayBatteryLevelText}%`;
-        if (!meterStyle) {
-            const parts = showPercent ? [percent] : [];
-            if (batteryTimeText)
-                parts.push(showPercent ? `(${batteryTimeText})` : batteryTimeText);
-            return parts.join(" ");
-        }
-        const parts = showPercent && batteryStyle === "duo" ? [percent] : [];
+        const parts = percentBeside ? [`${BatteryService.displayBatteryLevelText}%`] : [];
         if (batteryTimeText)
-            parts.push(batteryTimeText);
+            parts.push(percentBeside ? `(${batteryTimeText})` : batteryTimeText);
         return parts.join(" ");
     }
     readonly property string verticalBatteryText: {
@@ -153,7 +141,7 @@ PluginComponent {
     Timer {
         interval: 50
         repeat: true
-        running: root.critical && root.batteryShown && root.surfaceLive && !SettingsData.reduceMotion
+        running: root.critical && root.batteryShown && root.surfaceLive && !Theme.reduceMotion
         onRunningChanged: {
             root.criticalTick = 0;
             root.criticalPulse = 0;
@@ -343,7 +331,10 @@ PluginComponent {
                         visible: root.meterStyle
                         showNumber: root.showPercent
                         meterStyle: root.batteryStyle
-                        levelColors: root.levelColors
+                        singleTextColor: true
+                        colorMode: root.batteryColorMode
+                        neutralColor: Theme.widgetIconColor
+                        accentColor: Theme.widgetActiveIconColor
                         colorOverride: root.critical ? root.criticalColor : "transparent"
                         maxDiameter: root.widgetThickness - Theme.spacingXS
                         thickness: Theme.barIconSize(root.barThickness, -4, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
@@ -355,7 +346,7 @@ PluginComponent {
                         visible: text !== ""
                         text: root.batterySideText
                         font.pixelSize: root.textSize
-                        color: Theme.widgetTextColor
+                        color: root.batteryTextColor
                     }
                 }
 
@@ -410,7 +401,10 @@ PluginComponent {
                         vertical: true
                         showNumber: false
                         meterStyle: root.batteryStyle
-                        levelColors: root.levelColors
+                        singleTextColor: true
+                        colorMode: root.batteryColorMode
+                        neutralColor: Theme.widgetIconColor
+                        accentColor: Theme.widgetActiveIconColor
                         colorOverride: root.critical ? root.criticalColor : "transparent"
                         maxDiameter: root.widgetThickness - Theme.spacingXS
                         thickness: root.iconSizeLarge
@@ -421,7 +415,7 @@ PluginComponent {
                         visible: text !== ""
                         text: root.verticalBatteryText
                         font.pixelSize: root.textSize
-                        color: Theme.widgetTextColor
+                        color: root.batteryTextColor
                         horizontalAlignment: Text.AlignHCenter
                     }
                 }

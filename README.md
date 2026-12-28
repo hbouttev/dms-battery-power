@@ -38,12 +38,12 @@ read.
 
 ## Requirements
 
-- DMS 2.1.1 or later.
+- DMS 2.2.0 or later.
 - Linux, on a laptop with a battery.
 - `gdbus`, which comes with GLib, for the settings page's week of history. Without it, the rest
   works and that chart says what is missing.
 
-Tested on a Framework Laptop 13 with CachyOS and DMS 2.1.2.
+Tested on a Framework Laptop 13 with CachyOS and DMS 2.2.1.
 
 ## Installation
 
@@ -91,11 +91,11 @@ flows through it, so there is nothing to show.
 | Right click | Switch the power profile | Same choices. Switching cycles through the profiles, like a right click on DMS's battery widget. |
 | Scroll to change brightness | Off | Like scrolling on DMS's battery widget. |
 
-The battery's colors follow the bar's battery color setting (Theme or Level) and DMS's critical
-battery animation. One difference: on bars that draw a background behind pills, DMS's battery
-pill turns its whole background red when critical, while this one pulses the battery only,
-since plugins cannot change their pill's background. Vertical bars show the number on one line,
-with at most one decimal, and the unit below.
+The battery's colors follow the bar's battery color setting (Primary, Theme, Low and charging
+or Level) and DMS's critical battery animation. One difference: on bars that draw a background
+behind pills, DMS's battery pill turns its whole background red when critical, while this one
+pulses only the battery and its text, since plugins cannot change their pill's background.
+Vertical bars show the number on one line, with at most one decimal, and the unit below.
 
 ## When it reads
 

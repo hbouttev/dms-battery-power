@@ -37,7 +37,7 @@ test("normalizes settings", () => {
     assert.equal(P.normalizeAverage("5"), 1);
     assert.equal(P.normalizeClick("battery", "panel"), "battery");
     assert.equal(P.normalizeClick("rm -rf", "panel"), "panel");
-    assert.equal(P.normalizeBatteryStyle("ring"), "ring");
+    assert.equal(P.normalizeBatteryStyle("arc"), "arc");
     assert.equal(P.normalizeBatteryStyle(undefined), "none");
     assert.equal(P.normalizeDecimals(2), "2");
     assert.equal(P.normalizeDecimals("3"), "auto");
