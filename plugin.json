@@ -2,7 +2,7 @@
     "id": "batteryPower",
     "name": "Battery Power",
     "description": "Live battery power draw and charge rate in the bar, read from the kernel every few seconds (5 by default) with the live voltage. Can also show the battery like DMS's battery widget, open DMS's battery popout and switch the power profile, so one pill replaces both. Laptops only.",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "author": "Hadrien Boutteville",
     "type": "composite",
     "capabilities": ["daemon", "dankbar-widget"],

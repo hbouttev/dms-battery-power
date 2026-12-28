@@ -3,15 +3,16 @@ import Quickshell.Services.UPower
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
+import qs.Widgets
 import "logic/Power.js" as P
 
-// The popout's content. Laid out like DMS's battery popout: a hero card with the battery
-// ring, then the recent power as a chart, statistics as grouped tiles, and the power
-// profile. With withBattery, it also shows what DMS's battery popout does (health, capacity,
-// temperature, other devices' batteries, each battery), so that popout is not needed.
-// Readings few people need (voltage, current, temperature, cycles) sit in a collapsed
-// Details section, which stays as the user leaves it. State lives in the daemon; this only
-// renders it.
+// The popout's content. Laid out like DMS's battery popout: one card with a large number, the
+// battery's level, the power profile and statistics as grouped tiles, then other devices'
+// batteries and each battery. The number is the power instead of the percentage, and the card
+// can hold a chart of it. withBattery adds what DMS's battery popout shows, so that popout is
+// not needed. Readings few people need (voltage, current, capacity, temperature, cycles) sit
+// in collapsed details, which stay as the user leaves them. State lives in the daemon; this
+// only renders it.
 Column {
     id: root
 
@@ -33,9 +34,13 @@ Column {
     readonly property real now: daemon ? daemon.updatedAt : 0
     readonly property bool charging: sample.direction === "charging"
     readonly property bool pluggedIn: daemon ? daemon.pluggedIn : BatteryService.isPluggedIn
-    readonly property bool plugIcon: P.usesPlugIcon(sample.direction, pluggedIn)
     readonly property bool levelLow: BatteryService.isLowBattery && !BatteryService.isCharging
-    readonly property color accent: charging ? Theme.tertiary : Theme.primary
+    // DMS's popout colors: the accent, red when low, green while charging.
+    readonly property color accent: BatteryService.colorFor("primary", BatteryService.batteryLevel, charging, Theme.surfaceText)
+    readonly property real chargeLimit: {
+        const limit = SettingsData.batteryChargeLimit;
+        return !SettingsData.batteryScaleToChargeLimit && limit > 0 && limit < 100 ? limit : 100;
+    }
     readonly property var readings: daemon ? daemon.readings : []
     // Temperature and cycles are a single battery's.
     readonly property var singleDetails: readings.length === 1 && daemon ? daemon.details[readings[0].name] ?? null : null
@@ -53,8 +58,6 @@ Column {
         return parts.join(" · ");
     }
 
-    // The recent power, then the battery's health and capacity as in DMS's battery popout
-    // (without its power tile: the hero card has a better one).
     readonly property var mainTiles: {
         const values = [];
         if (stats && stats.count >= 2) {
@@ -65,9 +68,7 @@ Column {
             return values;
         const health = parseInt(BatteryService.batteryHealth);
         if (isFinite(health) && health > 0)
-            values.push(tileData(I18n.trFor("batteryPower", "Health"), `${health}%`, "ecg_heart", health / 100, health < 80));
-        if (BatteryService.batteryCapacity > 0)
-            values.push(tileData(I18n.trFor("batteryPower", "Capacity"), texts.number(BatteryService.batteryCapacity, 1, "Wh"), "battery_full"));
+            values.push(tileData(I18n.trFor("batteryPower", "Health"), `${health}%`, "ecg_heart", health < 80));
         return values;
     }
 
@@ -80,6 +81,8 @@ Column {
             values.push(tileData(I18n.trFor("batteryPower", "Voltage"), texts.number(volts, 2, "V"), "electric_meter"));
         if (amps !== null && sample.direction !== "idle")
             values.push(tileData(I18n.trFor("batteryPower", "Current"), texts.number(amps, 2, "A"), "electrical_services"));
+        if (withBattery && BatteryService.batteryCapacity > 0)
+            values.push(tileData(I18n.trFor("batteryPower", "Capacity"), texts.number(BatteryService.batteryCapacity, 1, "Wh"), "battery_full"));
         if (withBattery && singleDetails && singleDetails.celsius !== null)
             values.push(tileData(I18n.trFor("batteryPower", "Temperature"), `${Math.round(singleDetails.celsius)} °C`, "device_thermostat"));
         if (withBattery && singleDetails && singleDetails.cycles !== null)
@@ -99,13 +102,12 @@ Column {
         return "";
     }
 
-    function tileData(label, value, icon, ratio, warning) {
+    function tileData(label, value, icon, warning = false) {
         return {
             label,
             value,
             icon,
-            ratio: ratio ?? -1,
-            warning: warning === true
+            warning
         };
     }
 
@@ -185,144 +187,306 @@ Column {
 
     spacing: PopoutMetrics.contentGap
 
-    // ---- Hero -------------------------------------------------------------------------
-
+    // power-profiles-daemon holding the performance profile back, as DMS's popout warns.
     DCard {
         width: parent.width
-        height: heroRow.implicitHeight + pad * 2
+        height: degradationRow.implicitHeight + pad * 2
         restRadius: Theme.cornerRadiusL
+        color: Theme.errorContainer
+        visible: PowerProfileWatcher.available && root.degradation !== ""
 
         Row {
-            id: heroRow
+            id: degradationRow
             width: parent.width
             spacing: Theme.spacingM
 
-            DRingGauge {
-                id: heroGauge
-                width: Theme.iconButtonSize + Theme.spacingM
-                height: width
+            DIcon {
+                id: degradationIcon
                 anchors.verticalCenter: parent.verticalCenter
-                value: BatteryService.hasBatteryReading ? BatteryService.displayBatteryLevel / 100 : -1
-                trackGap: Theme.spacingXXS
-                ringColor: root.levelLow ? Theme.error : Theme.primary
-                animated: root.active
-
-                DIcon {
-                    anchors.centerIn: parent
-                    name: root.plugIcon ? "power" : "bolt"
-                    filled: root.charging
-                    size: Theme.iconSize
-                    color: root.levelLow ? Theme.error : Theme.primary
-                }
+                name: "warning"
+                size: Theme.iconSize
+                color: Theme.onErrorContainer
             }
 
-            Column {
-                width: parent.width - heroGauge.width - settingsButton.width - parent.spacing * 2
+            StyledText {
+                width: parent.width - degradationIcon.width - parent.spacing
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.spacingXXS
-
-                StyledText {
-                    width: parent.width
-                    text: root.texts.heroTitle(root.sample, root.shownWatts)
-                    font.pixelSize: Theme.fontSizeXXLarge
-                    color: root.sample.available ? Theme.onSurface : Theme.onSurfaceVariant
-                    elide: Text.ElideRight
-                }
-
-                StyledText {
-                    width: parent.width
-                    text: root.texts.directionLabel(root.sample, root.pluggedIn)
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.weight: Theme.fontWeightMedium
-                    color: root.accent
-                    wrapMode: Text.WordWrap
-                }
-
-                StyledText {
-                    width: parent.width
-                    visible: text !== ""
-                    text: root.batteryLine
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: root.levelLow ? Theme.error : Theme.onSurfaceVariant
-                    wrapMode: Text.WordWrap
-                }
-            }
-
-            DActionButton {
-                id: settingsButton
-                anchors.verticalCenter: parent.verticalCenter
-                visible: typeof root.openSettings === "function"
-                iconName: "settings"
-                tooltipText: I18n.trFor("batteryPower", "Plugin settings")
-                Accessible.name: tooltipText
-                onClicked: root.openSettings()
+                text: root.degradation
+                font.pixelSize: Theme.fontSizeMedium
+                color: Theme.onErrorContainer
+                wrapMode: Text.WordWrap
             }
         }
     }
-
-    // ---- Chart ------------------------------------------------------------------------
 
     DCard {
         width: parent.width
-        height: chartColumn.implicitHeight + pad * 2
+        height: mainColumn.implicitHeight + pad * 2
+        pad: Theme.spacingL
         restRadius: Theme.cornerRadiusL
-        visible: root.showChart && root.stats !== null && root.stats.count >= 2
 
         Column {
-            id: chartColumn
+            id: mainColumn
             width: parent.width
-            spacing: Theme.spacingS
+            spacing: Theme.spacingM
 
-            StyledText {
+            // ---- Hero ---------------------------------------------------------------------
+
+            Item {
                 width: parent.width
-                text: root.texts.chartTitle(root.stats)
-                font.pixelSize: Theme.fontSizeSmall
-                font.weight: Theme.fontWeightMedium
-                color: Theme.primary
-                elide: Text.ElideRight
+                height: heroColumn.implicitHeight
+
+                Column {
+                    id: heroColumn
+                    width: parent.width
+                    spacing: Theme.spacingS
+
+                    StyledText {
+                        width: parent.width - heroActions.width
+                        text: root.texts.directionLabel(root.sample, root.pluggedIn)
+                        font.pixelSize: Theme.fontSizeMedium
+                        font.weight: Theme.fontWeightMedium
+                        color: Theme.surfaceVariantText
+                        wrapMode: Text.WordWrap
+                    }
+
+                    // The number and its smaller unit, or a word when nothing flows.
+                    Item {
+                        readonly property bool hasWatts: root.sample.available && root.sample.direction !== "idle"
+                        readonly property string label: root.texts.heroTitle(root.sample, root.shownWatts)
+
+                        width: parent.width
+                        height: hasWatts ? Theme.fontSizeDisplayLarge : heroNumber.implicitHeight
+
+                        StyledText {
+                            id: heroNumber
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: parent.hasWatts ? parent.label.replace(/ W$/, "") : parent.label
+                            font.pixelSize: parent.hasWatts ? Theme.fontSizeDisplayLarge : Theme.fontSizeXXLarge
+                            font.weight: Theme.fontWeightMedium
+                            color: root.sample.available ? root.accent : Theme.onSurfaceVariant
+                        }
+
+                        StyledText {
+                            anchors.left: heroNumber.right
+                            anchors.leftMargin: Theme.spacingXS
+                            anchors.baseline: heroNumber.baseline
+                            visible: parent.hasWatts
+                            text: "W"
+                            font.pixelSize: Math.round(Theme.fontSizeDisplayLarge / 2)
+                            color: root.accent
+                        }
+                    }
+
+                    StyledText {
+                        width: parent.width
+                        visible: text !== ""
+                        text: root.batteryLine
+                        font.pixelSize: Theme.fontSizeMedium
+                        color: root.levelLow ? Theme.error : Theme.surfaceText
+                        wrapMode: Text.WordWrap
+                    }
+
+                    // The battery's level, up to the charge limit. It waves while charging, away
+                    // from both ends, as in DMS.
+                    M3WaveProgress {
+                        readonly property real level: BatteryService.displayBatteryLevel
+
+                        width: parent.width
+                        implicitHeight: lineWidth + 2 * amp
+                        visible: BatteryService.hasBatteryReading
+                        value: level / 100
+                        limit: root.chargeLimit / 100
+                        lineWidth: Theme.spacingS
+                        wavelength: 40
+                        amp: 3
+                        isPlaying: root.active && root.charging && !Theme.reduceMotion && level > 10 && level < 95
+                        trackGap: 5
+                        roundEnds: true
+                        showPlayhead: false
+                        showStopDot: true
+                        mirrored: I18n.isRtl
+                        fillColor: root.accent
+                        trackColor: Theme.secondaryContainer
+                    }
+                }
+
+                // The same two buttons as DMS's battery popout: this widget's settings, then the
+                // battery's.
+                Row {
+                    id: heroActions
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.margins: -Theme.spacingS
+                    spacing: Theme.spacingXXS
+
+                    DActionButton {
+                        visible: typeof root.openSettings === "function"
+                        iconName: "edit"
+                        iconSize: Theme.iconSize
+                        buttonSize: Theme.iconButtonSize
+                        tooltipText: I18n.trFor("batteryPower", "Plugin settings")
+                        Accessible.name: tooltipText
+                        onClicked: root.openSettings()
+                    }
+
+                    DActionButton {
+                        visible: typeof root.openBatterySettings === "function"
+                        iconName: "settings"
+                        iconSize: Theme.iconSize
+                        buttonSize: Theme.iconButtonSize
+                        tooltipText: I18n.trFor("batteryPower", "Battery settings")
+                        Accessible.name: tooltipText
+                        onClicked: root.openBatterySettings()
+                    }
+                }
             }
 
-            // The latest run in one direction, from its first reading, so a short history
-            // still spans the card.
-            PowerChart {
+            // ---- Chart --------------------------------------------------------------------
+
+            Column {
                 width: parent.width
-                points: root.stats ? root.stats.times.map((t, i) => ({
-                            t: t,
-                            watts: root.stats.values[i],
-                            direction: root.stats.direction
-                        })) : []
-                rangeStart: root.stats ? root.stats.since : 0
-                rangeEnd: root.now
-                maxGapMs: root.daemon ? root.daemon.maxGapMs : 60000
+                spacing: Theme.spacingS
+                visible: root.showChart && root.stats !== null && root.stats.count >= 2
+
+                SectionTitle {
+                    text: root.texts.chartTitle(root.stats)
+                }
+
+                // The latest run in one direction, from its first reading, so a short history
+                // still spans the card.
+                PowerChart {
+                    width: parent.width
+                    points: root.stats ? root.stats.times.map((t, i) => ({
+                                t: t,
+                                watts: root.stats.values[i],
+                                direction: root.stats.direction
+                            })) : []
+                    rangeStart: root.stats ? root.stats.since : 0
+                    rangeEnd: root.now
+                    maxGapMs: root.daemon ? root.daemon.maxGapMs : 60000
+                }
+            }
+
+            // ---- Power profile, in the style chosen for DMS's battery popout ------------------
+
+            Column {
+                id: profileSection
+                readonly property var profiles: PowerProfileWatcher.availableProfiles
+                readonly property int currentIndex: profiles.indexOf(PowerProfileWatcher.currentProfile)
+                readonly property bool segments: SettingsData.batteryPopoutPowerStyle === "segments"
+
+                function choose(index) {
+                    if (!PowerProfileWatcher.applyProfile(profiles[index]))
+                        ToastService.showError(I18n.trFor("batteryPower", "Failed to set power profile"));
+                }
+
+                width: parent.width
+                spacing: Theme.spacingS
+                visible: PowerProfileWatcher.available
+
+                SectionTitle {
+                    visible: !profileSection.segments
+                    text: I18n.trFor("batteryPower", "Power profile")
+                }
+
+                DButtonGroup {
+                    width: parent.width
+                    visible: profileSection.segments
+                    fillWidth: true
+                    checkEnabled: false
+                    selectedColor: Theme.primary
+                    selectedContentColor: Theme.onPrimary
+                    optionIconSize: Theme.iconSizeSmall + Theme.spacingXS
+                    textSize: Theme.fontSizeSmall
+                    model: profileSection.profiles.map(profile => ({
+                                text: Theme.getPowerProfileLabel(profile),
+                                icon: Theme.getPowerProfileIcon(profile),
+                                filled: Theme.powerProfileIconFilled(profile)
+                            }))
+                    currentIndex: profileSection.currentIndex
+                    onSelectionChanged: (index, selected) => {
+                        if (selected)
+                            profileSection.choose(index);
+                    }
+                }
+
+                Row {
+                    width: parent.width
+                    visible: !profileSection.segments
+
+                    Repeater {
+                        model: profileSection.profiles
+
+                        ProfileButton {
+                            required property var modelData
+                            required property int index
+                            width: profileSection.width / Math.max(1, profileSection.profiles.length)
+                            profile: modelData
+                            selected: index === profileSection.currentIndex
+                            onClicked: profileSection.choose(index)
+                        }
+                    }
+                }
+            }
+
+            // ---- Statistics (grouped tiles) -------------------------------------------------
+
+            TileGrid {
+                tiles: root.mainTiles
+            }
+
+            TileGrid {
+                tiles: detailsButton.expanded ? root.detailTiles : []
+            }
+
+            // ---- Links ----------------------------------------------------------------------
+
+            Item {
+                width: parent.width
+                height: links.implicitHeight
+
+                Row {
+                    id: links
+                    anchors.left: parent.left
+
+                    DButton {
+                        visible: typeof root.openProcesses === "function"
+                        variant: "text"
+                        text: I18n.trFor("batteryPower", "Processes")
+                        iconName: "list_alt"
+                        onClicked: root.openProcesses()
+                    }
+
+                    // With the battery, this popout already shows what DMS's does.
+                    DButton {
+                        visible: !root.withBattery && typeof root.openBattery === "function"
+                        variant: "text"
+                        text: I18n.trFor("batteryPower", "Battery")
+                        iconName: "battery_full"
+                        onClicked: root.openBattery()
+                    }
+                }
+
+                // Low emphasis: most people never need these. Saved, so it opens the same way
+                // next time.
+                DButton {
+                    id: detailsButton
+                    property bool expanded: root.detailsExpanded
+                    anchors.right: parent.right
+                    visible: root.detailTiles.length > 0
+                    variant: "text"
+                    text: expanded ? I18n.trFor("batteryPower", "Hide details") : I18n.trFor("batteryPower", "Details")
+                    iconName: expanded ? "expand_less" : "expand_more"
+                    Accessible.name: text
+                    onClicked: {
+                        expanded = !expanded;
+                        if (typeof root.saveDetailsExpanded === "function")
+                            root.saveDetailsExpanded(expanded);
+                    }
+                }
             }
         }
-    }
-
-    // ---- Statistics (grouped tiles) -----------------------------------------------------
-
-    TileRow {
-        tiles: root.mainTiles
-    }
-
-    // Low emphasis: most people never need these. Saved, so it opens the same way next time.
-    DButton {
-        id: detailsButton
-        property bool expanded: root.detailsExpanded
-        anchors.right: parent.right
-        visible: root.detailTiles.length > 0
-        variant: "text"
-        text: expanded ? I18n.trFor("batteryPower", "Hide details") : I18n.trFor("batteryPower", "Details")
-        iconName: expanded ? "expand_less" : "expand_more"
-        Accessible.name: text
-        onClicked: {
-            expanded = !expanded;
-            if (typeof root.saveDetailsExpanded === "function")
-                root.saveDetailsExpanded(expanded);
-        }
-    }
-
-    TileRow {
-        tiles: detailsButton.expanded ? root.detailTiles : []
     }
 
     // ---- Batteries, when there are several (without the battery details) -----------------
@@ -367,106 +531,28 @@ Column {
         }
     }
 
-    // ---- Power profile, as in DMS's battery popout -------------------------------------------
-
-    DCard {
-        width: parent.width
-        height: profileColumn.implicitHeight + pad * 2
-        restRadius: Theme.cornerRadiusL
-        visible: PowerProfileWatcher.available
-
-        Column {
-            id: profileColumn
-            width: parent.width
-            spacing: Theme.spacingS
-
-            StyledText {
-                width: parent.width
-                text: I18n.trFor("batteryPower", "Power profile")
-                font.pixelSize: Theme.fontSizeSmall
-                font.weight: Theme.fontWeightMedium
-                color: Theme.primary
-            }
-
-            DButtonGroup {
-                readonly property var profiles: PowerProfileWatcher.availableProfiles
-
-                width: parent.width
-                fillWidth: true
-                iconOnly: true
-                checkEnabled: false
-                model: profiles.map(profile => ({
-                            text: Theme.getPowerProfileLabel(profile),
-                            icon: ["eco", "speed", "bolt"][profile]
-                        }))
-                currentIndex: profiles.indexOf(PowerProfileWatcher.currentProfile)
-                onSelectionChanged: (index, selected) => {
-                    if (selected && !PowerProfileWatcher.applyProfile(profiles[index]))
-                        ToastService?.showError(I18n.trFor("batteryPower", "Failed to set power profile"));
-                }
-            }
-        }
-    }
-
-    // power-profiles-daemon holding the performance profile back, as DMS's popout warns.
-    DCard {
-        width: parent.width
-        height: degradationRow.implicitHeight + pad * 2
-        restRadius: Theme.cornerRadiusL
-        color: Theme.errorContainer
-        visible: PowerProfileWatcher.available && root.degradation !== ""
-
-        Row {
-            id: degradationRow
-            width: parent.width
-            spacing: Theme.spacingM
-
-            DIcon {
-                id: degradationIcon
-                anchors.verticalCenter: parent.verticalCenter
-                name: "warning"
-                size: Theme.iconSize
-                color: Theme.onErrorContainer
-            }
-
-            StyledText {
-                width: parent.width - degradationIcon.width - parent.spacing
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.degradation
-                font.pixelSize: Theme.fontSizeMedium
-                color: Theme.onErrorContainer
-                wrapMode: Text.WordWrap
-            }
-        }
-    }
-
     // ---- Other devices' batteries, as in DMS's battery popout --------------------------------
 
     DCard {
-        id: devicesCard
         readonly property var devices: root.withBattery ? BatteryService.peripheralDevices : []
-        readonly property int columns: Math.min(devices.length, 4)
         width: parent.width
-        height: devicesFlow.implicitHeight + pad * 2
+        height: devicesColumn.implicitHeight + pad * 2
+        pad: Theme.spacingS
         restRadius: Theme.cornerRadiusL
         visible: devices.length > 0
 
-        Flow {
-            id: devicesFlow
+        Column {
+            id: devicesColumn
             width: parent.width
+            spacing: Theme.spacingXS
 
             Repeater {
-                model: devicesCard.devices
+                model: root.withBattery ? BatteryService.peripheralDevices : []
 
-                DeviceGauge {
+                DeviceBar {
                     required property var modelData
-                    required property int index
-                    width: devicesFlow.width / Math.max(1, devicesCard.columns)
-                    name: modelData.name
-                    percentage: modelData.percentage
-                    iconName: modelData.charging ? "bolt" : modelData.icon
-                    accent: index % 2 === 0 ? Theme.primary : Theme.tertiary
-                    animated: root.active
+                    width: devicesColumn.width
+                    device: modelData
                 }
             }
         }
@@ -569,7 +655,7 @@ Column {
         }
     }
 
-    // ---- Notes and links -----------------------------------------------------------------
+    // ---- Note ----------------------------------------------------------------------------
 
     // Only when the reading is not what the plugin is for: UPower's slow rate.
     StyledText {
@@ -583,175 +669,261 @@ Column {
         rightPadding: Theme.spacingS
     }
 
-    Row {
-        anchors.right: parent.right
-        spacing: Theme.spacingS
+    component SectionTitle: StyledText {
+        width: parent.width
+        font.pixelSize: Theme.fontSizeMedium
+        font.weight: Theme.fontWeightMedium
+        color: Theme.surfaceText
+        elide: Text.ElideRight
+    }
 
-        DButton {
-            visible: typeof root.openProcesses === "function"
-            text: I18n.trFor("batteryPower", "Processes")
-            iconName: "list_alt"
-            variant: "tonal"
-            onClicked: root.openProcesses()
+    // A profile as a round button over its name; the current one is a cookie shape that pops
+    // when chosen, as in DMS.
+    component ProfileButton: StyledButton {
+        id: button
+
+        property int profile: 0
+        property bool selected: false
+
+        height: face.height + Theme.spacingXS + profileLabel.implicitHeight
+        checkable: true
+        checked: selected
+        Accessible.role: Accessible.RadioButton
+        Accessible.name: profileLabel.text
+        onSelectedChanged: {
+            if (selected && root.active && !Theme.reduceMotion)
+                pop.restart();
         }
 
-        // With the battery details, DMS's battery popout has nothing more: offer its settings.
-        DButton {
-            visible: root.withBattery ? typeof root.openBatterySettings === "function" : typeof root.openBattery === "function"
-            text: root.withBattery ? I18n.trFor("batteryPower", "Battery settings") : I18n.trFor("batteryPower", "Battery")
-            iconName: root.withBattery ? "settings" : "battery_full"
-            variant: "tonal"
-            onClicked: root.withBattery ? root.openBatterySettings() : root.openBattery()
+        Item {
+            id: face
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Theme.buttonHeightS
+            height: width
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: Theme.spacingXS
+                visible: !button.selected
+                radius: width / 2
+                color: button.hovered ? Theme.chipSurfaceNested : Theme.chipSurface
+            }
+
+            DMaterialShape {
+                id: cookie
+                anchors.fill: parent
+                visible: button.selected
+                shape: "cookie9"
+                color: Theme.primary
+                // Drawn larger than shown, for smooth edges.
+                layer.enabled: visible
+                layer.smooth: true
+                layer.mipmap: true
+                layer.textureSize: Qt.size(Math.ceil(width * 4), Math.ceil(height * 4))
+
+                NumberAnimation {
+                    id: pop
+                    target: cookie
+                    property: "scale"
+                    from: 0.7
+                    to: 1
+                    duration: Theme.expressiveDurations.expressiveFastSpatial
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+                }
+            }
+
+            FocusRing {
+                radius: width / 2
+                visible: button.visualFocus
+            }
+
+            DIcon {
+                anchors.centerIn: parent
+                name: Theme.getPowerProfileIcon(button.profile)
+                size: Theme.iconSize
+                filled: button.selected && Theme.powerProfileIconFilled(button.profile)
+                color: button.selected ? Theme.onPrimary : Theme.onSurfaceVariant
+            }
+        }
+
+        StyledText {
+            id: profileLabel
+            anchors.bottom: parent.bottom
+            width: parent.width
+            text: Theme.getPowerProfileLabel(button.profile)
+            font.pixelSize: Theme.fontSizeSmall
+            font.weight: Theme.fontWeightMedium
+            color: button.selected ? Theme.primary : Theme.onSurfaceVariant
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
         }
     }
 
-    // A row of grouped tiles, hidden when empty.
-    component TileRow: Row {
-        id: row
+    // Grouped tiles in two columns, hidden when empty. An odd last tile takes the whole row.
+    component TileGrid: Flow {
+        id: grid
 
         property var tiles: []
+        readonly property real cellWidth: Math.floor((width - spacing) / 2)
 
-        width: root.width
+        width: parent.width
         spacing: Theme.groupedListGap
         visible: tiles.length > 0
+        LayoutMirroring.enabled: I18n.isRtl
 
         Repeater {
-            model: row.tiles
+            model: grid.tiles
 
             StatTile {
                 required property var modelData
                 required property int index
-                width: (row.width - row.spacing * (row.tiles.length - 1)) / row.tiles.length
+                readonly property bool wide: index === grid.tiles.length - 1 && index % 2 === 0
+
+                width: wide ? grid.width : grid.cellWidth
                 label: modelData.label
                 value: modelData.value
                 iconName: modelData.icon
-                ratio: modelData.ratio
                 warning: modelData.warning
-                first: index === 0
-                last: index === row.tiles.length - 1
+                atTop: index < 2
+                atBottom: index >= grid.tiles.length - (grid.tiles.length % 2 === 0 ? 2 : 1)
+                atStart: index % 2 === 0
+                atEnd: index % 2 === 1 || wide
             }
         }
     }
 
-    // A tile of a grouped row: large outer corners, small inner ones, and the icon in a ring
-    // that shows a ratio (the health), as in DMS's battery popout.
+    // A tile of a group: large corners on the group's outside, small ones between tiles.
     component StatTile: DCard {
         id: tile
 
         property string label: ""
         property string value: ""
         property string iconName: ""
-        property real ratio: -1
         property bool warning: false
-        property bool first: false
-        property bool last: false
-        readonly property real startRadius: first ? Theme.cornerRadiusL : Theme.groupedListInnerRadius
-        readonly property real endRadius: last ? Theme.cornerRadiusL : Theme.groupedListInnerRadius
+        property bool atTop: false
+        property bool atBottom: false
+        property bool atStart: false
+        property bool atEnd: false
+        readonly property bool atLeft: I18n.isRtl ? atEnd : atStart
+        readonly property bool atRight: I18n.isRtl ? atStart : atEnd
 
-        height: tileColumn.implicitHeight + pad * 2
+        function corner(outside) {
+            return outside ? Theme.cornerRadiusM : Theme.groupedListInnerRadius;
+        }
+
+        height: tileRow.implicitHeight + pad * 2
+        color: Theme.chipSurface
         restRadius: Theme.groupedListInnerRadius
-        topLeftRadius: I18n.isRtl ? endRadius : startRadius
-        bottomLeftRadius: topLeftRadius
-        topRightRadius: I18n.isRtl ? startRadius : endRadius
-        bottomRightRadius: topRightRadius
+        topLeftRadius: corner(atTop && atLeft)
+        topRightRadius: corner(atTop && atRight)
+        bottomLeftRadius: corner(atBottom && atLeft)
+        bottomRightRadius: corner(atBottom && atRight)
 
-        Column {
-            id: tileColumn
+        Row {
+            id: tileRow
             width: parent.width
-            spacing: Theme.spacingXS
+            spacing: Theme.spacingM
 
-            DRingGauge {
-                width: Theme.buttonHeightXS
-                height: width
-                anchors.horizontalCenter: parent.horizontalCenter
-                value: tile.ratio
-                strokeWidth: Theme.outlineWidthFocused + Theme.dividerWidth
-                trackGap: Theme.spacingXXS
-                ringColor: tile.warning ? Theme.error : Theme.primary
-                animated: root.active
+            DIcon {
+                id: tileIcon
+                anchors.verticalCenter: parent.verticalCenter
+                name: tile.iconName
+                size: Theme.iconSizeLarge
+                color: tile.warning ? Theme.error : Theme.primary
+            }
 
-                DIcon {
-                    anchors.centerIn: parent
-                    name: tile.iconName
-                    size: tile.ratio >= 0 ? Theme.iconSizeSmall : Theme.iconSize
-                    color: tile.warning ? Theme.error : Theme.primary
+            Column {
+                width: parent.width - tileIcon.width - parent.spacing
+                anchors.verticalCenter: parent.verticalCenter
+
+                StyledText {
+                    width: parent.width
+                    text: tile.value
+                    font.pixelSize: Theme.fontSizeMedium
+                    font.weight: Theme.fontWeightBold
+                    color: tile.warning ? Theme.error : Theme.surfaceText
+                    elide: Text.ElideRight
                 }
-            }
 
-            StyledText {
-                width: parent.width
-                text: tile.value
-                font.pixelSize: Theme.fontSizeMedium
-                font.weight: Theme.fontWeightMedium
-                color: tile.warning ? Theme.error : Theme.onSurface
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
-            }
-
-            StyledText {
-                width: parent.width
-                text: tile.label
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.onSurfaceVariant
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
+                StyledText {
+                    width: parent.width
+                    text: tile.label
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.onSurfaceVariant
+                    elide: Text.ElideRight
+                }
             }
         }
     }
 
-    // Another device's battery level as a ring, as in DMS's battery popout.
-    component DeviceGauge: Item {
-        id: device
+    // Another device's battery: a bar filled to its level, with its name over it.
+    component DeviceBar: Rectangle {
+        id: bar
 
-        property string name: ""
-        property int percentage: 0
-        property string iconName: ""
-        property color accent: Theme.primary
-        property bool animated: true
-        readonly property bool low: percentage <= SettingsData.batteryLowThreshold
+        property var device: null
+        readonly property color accent: BatteryService.colorFor("primary", device.percentage, device.charging, Theme.surfaceText)
 
-        implicitHeight: deviceName.y + deviceName.implicitHeight
+        height: Theme.buttonHeightM - Theme.spacingXS
+        radius: height / 2
+        color: Theme.surfaceContainerHighest
 
-        DRingGauge {
-            id: deviceRing
-            width: Theme.iconButtonSize * 2
-            height: width
-            anchors.horizontalCenter: parent.horizontalCenter
-            value: device.percentage / 100
-            startAngle: 135
-            spanAngle: 270
-            strokeWidth: Theme.spacingXS + Theme.spacingXXS
-            trackGap: Theme.spacingXXS
-            ringColor: device.low ? Theme.error : device.accent
-            animated: device.animated
+        // Never narrower than a circle, so a low device still shows its level behind the icon.
+        Rectangle {
+            anchors.left: parent.left
+            height: parent.height
+            visible: !bar.device.unknown
+            width: Math.max(height, bar.width * bar.device.percentage / 100)
+            radius: bar.radius
+            color: Theme.blend(bar.color, bar.accent, 0.45)
+        }
+
+        Row {
+            id: deviceRow
+            readonly property real inset: (bar.height - deviceIcon.height) / 2
+            x: inset
+            width: parent.width - inset * 2
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.spacingL
 
             DIcon {
-                anchors.centerIn: parent
-                name: device.iconName
+                id: deviceIcon
+                anchors.verticalCenter: parent.verticalCenter
+                name: bar.device.icon
                 size: Theme.iconSize
-                color: device.low ? Theme.error : device.accent
+                color: Theme.surfaceText
             }
-        }
 
-        StyledText {
-            id: deviceLevel
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.verticalCenter: deviceRing.bottom
-            text: String(device.percentage)
-            font.pixelSize: Theme.fontSizeMedium
-            font.weight: Theme.fontWeightMedium
-            color: Theme.onSurface
-        }
+            StyledText {
+                width: parent.width - deviceIcon.width - deviceLevel.width - parent.spacing * 2
+                anchors.verticalCenter: parent.verticalCenter
+                text: bar.device.name
+                font.weight: Theme.fontWeightMedium
+                color: Theme.surfaceText
+                elide: Text.ElideRight
+            }
 
-        StyledText {
-            id: deviceName
-            y: deviceLevel.y + deviceLevel.implicitHeight + Theme.spacingXXS
-            width: parent.width
-            text: device.name
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.onSurfaceVariant
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
+            Row {
+                id: deviceLevel
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.spacingXXS
+
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: bar.device.unknown ? "–" : `${bar.device.percentage}%`
+                    font.weight: Theme.fontWeightMedium
+                    color: Theme.surfaceText
+                }
+
+                DIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: bar.device.charging
+                    name: "bolt"
+                    size: Theme.iconSizeSmall
+                    filled: true
+                    color: Theme.surfaceText
+                }
+            }
         }
     }
 

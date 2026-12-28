@@ -4,6 +4,25 @@ What changed for users in each version, newest first, grouped as Added, Changed,
 Fixed. DMS offers every change on `main` as a plugin update; versions mark the tested states,
 and each has a git tag (`v1.0.0`).
 
+## 1.1.0 (2026-12-28)
+
+### Added
+
+- *Battery direction*: horizontal or vertical, as in DMS's battery widget.
+
+### Changed
+
+- The popout has the look of DMS 2.2's battery popout: one card with the power as a large
+  number, the battery's level as a bar that waves while charging, round power profile buttons
+  (or segments, following DMS's battery popout setting), and smaller tiles. The capacity moved
+  to *Details*, and other devices' batteries are bars.
+- The buttons at the top of the popout open the plugin's settings and DMS's battery settings.
+- The Icon style is horizontal by default, and shows an alert when the battery is low.
+
+### Removed
+
+- The Outline battery style, which DMS 2.2's battery widget no longer has.
+
 ## 1.0.1 (2026-12-28)
 
 ### Changed

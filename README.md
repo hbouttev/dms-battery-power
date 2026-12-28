@@ -8,13 +8,13 @@ power in the bar: what the laptop draws from the battery, or what the charger pu
 - Optionally shows the battery like DMS's battery widget (same styles, colors and options),
   opens DMS's battery popout and switches the power profile, so one pill can replace both.
 - A popout with the recent power's average and peak, an optional chart, and the power
-  profile. By default it also shows what DMS's battery popout does (health, capacity, other
-  devices' batteries, each battery), so one popout is enough. The voltage, current,
-  temperature and charge cycles are one click away, under *Details*.
+  profile, laid out like DMS's battery popout. By default it also shows what that one does
+  (health, other devices' batteries, each battery), so one popout is enough. The voltage,
+  current, capacity, temperature and charge cycles are one click away, under *Details*.
 
 <img src="assets/bar.png" width="250" alt="Two bar pills: a bolt and 4,9W, then a battery icon, 58%, a bolt and 5,4W">
 
-<img src="assets/popout.png" width="440" alt="The popout: a card saying 5,6 W drawn from the battery though plugged in, 85%, discharging, 11h 27m; tiles with the average, peak, health and capacity; a Details button; the power profile buttons; Processes and Battery settings buttons">
+<img src="assets/popout.png" width="440" alt="The popout: 7,0 W drawn from the battery in large type; 68%, discharging, 7h 41m left; a bar of the battery's level; three round power profile buttons; tiles with the average, peak and health; Processes and Details buttons">
 
 ## Why not DMS's own battery widget?
 
@@ -83,7 +83,8 @@ flows through it, so there is nothing to show.
 | Sign | + while charging | Or + charging and − discharging, like DMS's widget, or none. |
 | While charging | Show the charge rate | Or hide the power while charging. |
 | Fixed width | On | Keeps the room of two digits, so the pill keeps its width between 0 and 99 W. |
-| Battery style | Hidden | Icon, Solid, Outline, Circle or Duo: DMS's own battery meter. |
+| Battery style | Hidden | Icon, Solid, Circle or Duo, as in DMS's battery widget. |
+| Battery direction | Horizontal | Or vertical, as in DMS's battery widget. Duo has no direction. |
 | Show percentage, Only on battery, Show remaining time, Only on battery | On, off, off, off | As in DMS's battery widget. |
 | Panel content | Power and battery | Or power only, which links to DMS's battery popout instead. |
 | Show the chart | Off | The power over the last 10 minutes, with its scale. |
@@ -144,8 +145,8 @@ charts, `UPowerHistory.qml` fetches UPower's history, and `PowerTexts.qml` holds
 The battery part of the pill draws DMS's own `BatteryMeter` with DMS's `BatteryService`, but
 the logic around it (which text goes where for each style, the colors, the critical pulse)
 follows DMS's `Modules/DBar/Widgets/Battery.qml`. Likewise, the battery parts of the popout
-follow `Modules/DBar/Popouts/BatteryPopoutContent.qml`, and the charts follow
-`Modules/DBar/Popouts/BatteryHistoryChart.qml`. After a DMS update, compare them with
+follow `Modules/DBar/Popouts/BatteryPopoutContent.qml` and the files it uses, and the charts
+follow `Modules/DBar/Popouts/BatteryHistoryChart.qml`. After a DMS update, compare them with
 `PowerWidget.qml`, `PowerPanel.qml` and `PowerChart.qml`.
 
 ## License
