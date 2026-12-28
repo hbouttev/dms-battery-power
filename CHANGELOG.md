@@ -4,6 +4,18 @@ What changed for users in each version, newest first, grouped as Added, Changed,
 Fixed. DMS offers every change on `main` as a plugin update; versions mark the tested states,
 and each has a git tag (`v1.0.0`).
 
+## 1.0.1 (2026-12-28)
+
+### Changed
+
+- Needs DMS 2.2.0 or later.
+- The battery indicator follows the four battery colors of DMS 2.2 (Primary, Theme, Low and
+  charging, Level), and its percentage is in a single color, as in DMS's battery widget.
+
+### Fixed
+
+- The plugin did not load on DMS 2.2: `Cannot assign to non-existent property "levelColors"`.
+
 ## 1.0.0 (2026-11-14)
 
 First version.

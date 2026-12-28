@@ -95,25 +95,13 @@ PluginComponent {
     // ---- Battery part, as in DMS's battery pill (Modules/DBar/Widgets/Battery.qml) ------
 
     readonly property bool meterStyle: batteryStyle !== "none" && batteryStyle !== "icon"
-    readonly property bool levelColors: (barConfig?.batteryColorMode ?? "theme") === "level"
+    readonly property string batteryColorMode: barConfig?.batteryColorMode ?? SettingsData.barConfigDefault("batteryColorMode")
     readonly property bool noBackground: barConfig?.noBackground ?? false
     readonly property bool critical: SettingsData.batteryCriticalAnimation && BatteryService.isCriticalBattery && !BatteryService.isCharging
     property real criticalPulse: 0
     property int criticalTick: 0
     readonly property color criticalColor: mixColor(Theme.error, Theme.widgetTextColor, criticalPulse)
-    readonly property color batteryIconColor: {
-        if (!BatteryService.batteryAvailable)
-            return Theme.widgetIconColor;
-        if (critical)
-            return criticalColor;
-        if (levelColors)
-            return BatteryService.levelColor;
-        if (BatteryService.isLowBattery && !BatteryService.isCharging)
-            return Theme.error;
-        if (BatteryService.isCharging || BatteryService.isPluggedIn)
-            return Theme.primary;
-        return Theme.widgetIconColor;
-    }
+    readonly property color batteryIconColor: critical ? criticalColor : BatteryService.colorFor(batteryColorMode, BatteryService.batteryLevel, BatteryService.isCharging, Theme.widgetIconColor, BatteryService.isPluggedIn, Theme.widgetActiveIconColor)
     readonly property string batteryTimeText: {
         if (!showTime || (timeOnlyOnBattery && BatteryService.isPluggedIn))
             return "";
@@ -343,7 +331,10 @@ PluginComponent {
                         visible: root.meterStyle
                         showNumber: root.showPercent
                         meterStyle: root.batteryStyle
-                        levelColors: root.levelColors
+                        singleTextColor: true
+                        colorMode: root.batteryColorMode
+                        neutralColor: Theme.widgetIconColor
+                        accentColor: Theme.widgetActiveIconColor
                         colorOverride: root.critical ? root.criticalColor : "transparent"
                         maxDiameter: root.widgetThickness - Theme.spacingXS
                         thickness: Theme.barIconSize(root.barThickness, -4, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
@@ -410,7 +401,10 @@ PluginComponent {
                         vertical: true
                         showNumber: false
                         meterStyle: root.batteryStyle
-                        levelColors: root.levelColors
+                        singleTextColor: true
+                        colorMode: root.batteryColorMode
+                        neutralColor: Theme.widgetIconColor
+                        accentColor: Theme.widgetActiveIconColor
                         colorOverride: root.critical ? root.criticalColor : "transparent"
                         maxDiameter: root.widgetThickness - Theme.spacingXS
                         thickness: root.iconSizeLarge
