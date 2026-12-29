@@ -39,9 +39,11 @@ PluginComponent {
     readonly property bool stableWidth: pluginData.stableWidth !== false
     readonly property bool showChart: pluginData.showChart === true
     readonly property bool panelWithBattery: pluginData.panelContent !== "power"
+    readonly property bool profileSegments: pluginData.profileStyle === "segments"
     readonly property bool detailsExpanded: pluginData.detailsExpanded === true
 
     readonly property string batteryStyle: P.normalizeBatteryStyle(pluginData.batteryStyle)
+    readonly property bool batteryUpright: pluginData.batteryDirection === "vertical"
     readonly property bool percentOnlyOnBattery: pluginData.percentOnlyOnBattery === true
     readonly property bool showPercent: pluginData.showPercent !== false && !(percentOnlyOnBattery && BatteryService.isPluggedIn)
     readonly property bool showTime: pluginData.showTime === true
@@ -114,8 +116,10 @@ PluginComponent {
         const time = P.showsTime(sample.direction, BatteryService.isCharging) ? BatteryService.formatTimeRemaining() : "Unknown";
         return time !== "Unknown" ? time : "";
     }
-    // The solid and outline meters hold the percentage; it sits beside the other styles.
-    readonly property bool percentBeside: showPercent && !["solid", "outline"].includes(batteryStyle)
+    readonly property string batteryIcon: BatteryService.isLowBattery && !BatteryService.isCharging ? "battery_alert" : BatteryService.getBatteryIcon()
+    // On a horizontal bar, only a horizontal solid meter has room for the percentage.
+    readonly property bool percentInMeter: batteryStyle === "solid" && !batteryUpright
+    readonly property bool percentBeside: showPercent && !percentInMeter
     readonly property string batterySideText: {
         if (!batteryShown)
             return "";
@@ -281,26 +285,37 @@ PluginComponent {
         PopoutComponent {
             id: popout
 
-            PowerPanel {
+            DFlickable {
+                id: scroller
+                readonly property real maxHeight: (popout.parentPopout?.maxBodyHeight || Infinity) - PopoutMetrics.contentPadding * 2
                 width: parent.width
-                daemon: root.daemon
-                active: root.interactionActive
-                showChart: root.showChart
-                withBattery: root.panelWithBattery
-                detailsExpanded: root.detailsExpanded
-                saveDetailsExpanded: expanded => root.pluginService?.savePluginData(root.pluginId, "detailsExpanded", expanded)
-                openSettings: () => root.openSettings()
-                openBattery: () => {
-                    popout.closePopout?.();
-                    root.openShellPopout(root.popoutService?.batteryPopoutLoader, "battery");
-                }
-                openBatterySettings: () => {
-                    popout.closePopout?.();
-                    PopoutService.openSettingsWithTab("battery");
-                }
-                openProcesses: () => {
-                    popout.closePopout?.();
-                    root.openShellPopout(root.popoutService?.processListPopoutLoader, "processes");
+                height: Math.min(contentHeight, maxHeight)
+                contentHeight: panel.implicitHeight
+                clip: true
+
+                PowerPanel {
+                    id: panel
+                    width: scroller.width
+                    daemon: root.daemon
+                    active: root.interactionActive
+                    showChart: root.showChart
+                    withBattery: root.panelWithBattery
+                    profileSegments: root.profileSegments
+                    detailsExpanded: root.detailsExpanded
+                    saveDetailsExpanded: expanded => root.pluginService?.savePluginData(root.pluginId, "detailsExpanded", expanded)
+                    openSettings: () => root.openSettings()
+                    openBattery: () => {
+                        popout.closePopout?.();
+                        root.openShellPopout(root.popoutService?.batteryPopoutLoader, "battery");
+                    }
+                    openBatterySettings: () => {
+                        popout.closePopout?.();
+                        PopoutService.openSettingsWithTab("battery");
+                    }
+                    openProcesses: () => {
+                        popout.closePopout?.();
+                        root.openShellPopout(root.popoutService?.processListPopoutLoader, "processes");
+                    }
                 }
             }
         }
@@ -321,7 +336,8 @@ PluginComponent {
                     DIcon {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: !root.meterStyle
-                        name: BatteryService.getBatteryIcon()
+                        name: root.batteryIcon
+                        rotation: root.batteryUpright ? 0 : 90
                         size: Theme.barIconSize(root.barThickness, -4, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
                         color: root.batteryIconColor
                     }
@@ -329,7 +345,8 @@ PluginComponent {
                     BatteryMeter {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: root.meterStyle
-                        showNumber: root.showPercent
+                        vertical: root.batteryUpright
+                        showNumber: root.showPercent && root.percentInMeter
                         meterStyle: root.batteryStyle
                         singleTextColor: true
                         colorMode: root.batteryColorMode
@@ -337,6 +354,7 @@ PluginComponent {
                         accentColor: Theme.widgetActiveIconColor
                         colorOverride: root.critical ? root.criticalColor : "transparent"
                         maxDiameter: root.widgetThickness - Theme.spacingXS
+                        maxLength: root.batteryStyle === "solid" && root.batteryUpright ? Math.min(thickness, maxDiameter) : 0
                         thickness: Theme.barIconSize(root.barThickness, -4, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
                         fontSize: root.textSize
                     }
@@ -390,7 +408,8 @@ PluginComponent {
                     DIcon {
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: !root.meterStyle
-                        name: BatteryService.getBatteryIcon()
+                        name: root.batteryIcon
+                        rotation: root.batteryUpright ? 0 : 90
                         size: root.iconSizeLarge
                         color: root.batteryIconColor
                     }
@@ -398,7 +417,7 @@ PluginComponent {
                     BatteryMeter {
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: root.meterStyle
-                        vertical: true
+                        vertical: root.batteryUpright
                         showNumber: false
                         meterStyle: root.batteryStyle
                         singleTextColor: true
@@ -407,6 +426,7 @@ PluginComponent {
                         accentColor: Theme.widgetActiveIconColor
                         colorOverride: root.critical ? root.criticalColor : "transparent"
                         maxDiameter: root.widgetThickness - Theme.spacingXS
+                        maxLength: root.batteryStyle === "solid" && !root.batteryUpright ? maxDiameter : 0
                         thickness: root.iconSizeLarge
                     }
 

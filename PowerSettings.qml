@@ -485,10 +485,6 @@ PluginSettings {
                 value: "solid"
             },
             {
-                label: I18n.trFor("batteryPower", "Outline"),
-                value: "outline"
-            },
-            {
                 label: I18n.trFor("batteryPower", "Circle"),
                 value: "arc"
             },
@@ -501,6 +497,23 @@ PluginSettings {
     }
 
     readonly property bool batteryShown: P.normalizeBatteryStyle(styleSetting.value) !== "none"
+
+    SelectionSetting {
+        settingKey: "batteryDirection"
+        label: I18n.trFor("batteryPower", "Battery direction")
+        visible: root.batteryShown && styleSetting.value !== "duo"
+        options: [
+            {
+                label: I18n.trFor("batteryPower", "Horizontal"),
+                value: "horizontal"
+            },
+            {
+                label: I18n.trFor("batteryPower", "Vertical"),
+                value: "vertical"
+            }
+        ]
+        defaultValue: "horizontal"
+    }
 
     ToggleSetting {
         id: percentSetting
@@ -553,6 +566,23 @@ PluginSettings {
             }
         ]
         defaultValue: "full"
+    }
+
+    SelectionSetting {
+        settingKey: "profileStyle"
+        label: I18n.trFor("batteryPower", "Power profile")
+        visible: PowerProfileWatcher.available
+        options: [
+            {
+                label: I18n.trFor("batteryPower", "Circle"),
+                value: "circle"
+            },
+            {
+                label: I18n.trFor("batteryPower", "Segments"),
+                value: "segments"
+            }
+        ]
+        defaultValue: "circle"
     }
 
     ToggleSetting {
