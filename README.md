@@ -87,6 +87,7 @@ flows through it, so there is nothing to show.
 | Battery direction | Horizontal | Or vertical, as in DMS's battery widget. Duo has no direction. |
 | Show percentage, Only on battery, Show remaining time, Only on battery | On, off, off, off | As in DMS's battery widget. |
 | Panel content | Power and battery | Or power only, which links to DMS's battery popout instead. |
+| Power profile | Circle | Or segments, as in DMS's battery popout. |
 | Show the chart | Off | The power over the last 10 minutes, with its scale. |
 | Click | Open the power panel | Or DMS's battery popout, switch the power profile, the process list, these settings, or nothing. When the bar opens popouts on hover, hovering opens the popout a click opens, or the power panel. |
 | Right click | Switch the power profile | Same choices. Switching cycles through the profiles, like a right click on DMS's battery widget. |

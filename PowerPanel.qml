@@ -20,6 +20,7 @@ Column {
     property bool active: false
     property bool showChart: true
     property bool withBattery: true
+    property bool profileSegments: false
     property bool detailsExpanded: false
     property var saveDetailsExpanded: null
     property var openSettings: null
@@ -371,13 +372,12 @@ Column {
                 }
             }
 
-            // ---- Power profile, in the style chosen for DMS's battery popout ------------------
+            // ---- Power profile -----------------------------------------------------------------
 
             Column {
                 id: profileSection
                 readonly property var profiles: PowerProfileWatcher.availableProfiles
                 readonly property int currentIndex: profiles.indexOf(PowerProfileWatcher.currentProfile)
-                readonly property bool segments: SettingsData.batteryPopoutPowerStyle === "segments"
 
                 function choose(index) {
                     if (!PowerProfileWatcher.applyProfile(profiles[index]))
@@ -389,13 +389,13 @@ Column {
                 visible: PowerProfileWatcher.available
 
                 SectionTitle {
-                    visible: !profileSection.segments
+                    visible: !root.profileSegments
                     text: I18n.trFor("batteryPower", "Power profile")
                 }
 
                 DButtonGroup {
                     width: parent.width
-                    visible: profileSection.segments
+                    visible: root.profileSegments
                     fillWidth: true
                     checkEnabled: false
                     selectedColor: Theme.primary
@@ -416,7 +416,7 @@ Column {
 
                 Row {
                     width: parent.width
-                    visible: !profileSection.segments
+                    visible: !root.profileSegments
 
                     Repeater {
                         model: profileSection.profiles

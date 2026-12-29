@@ -568,6 +568,23 @@ PluginSettings {
         defaultValue: "full"
     }
 
+    SelectionSetting {
+        settingKey: "profileStyle"
+        label: I18n.trFor("batteryPower", "Power profile")
+        visible: PowerProfileWatcher.available
+        options: [
+            {
+                label: I18n.trFor("batteryPower", "Circle"),
+                value: "circle"
+            },
+            {
+                label: I18n.trFor("batteryPower", "Segments"),
+                value: "segments"
+            }
+        ]
+        defaultValue: "circle"
+    }
+
     ToggleSetting {
         settingKey: "showChart"
         label: I18n.trFor("batteryPower", "Show the chart")
