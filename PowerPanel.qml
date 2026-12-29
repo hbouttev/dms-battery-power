@@ -372,6 +372,25 @@ Column {
                 }
             }
 
+            Row {
+                visible: root.showChart && root.sample.direction === "idle"
+                spacing: Theme.spacingS
+
+                DIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "show_chart"
+                    size: Theme.iconSizeSmall
+                    color: Theme.onSurfaceVariant
+                }
+
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: I18n.trFor("batteryPower", "No power to chart")
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.onSurfaceVariant
+                }
+            }
+
             // ---- Power profile -----------------------------------------------------------------
 
             Column {
