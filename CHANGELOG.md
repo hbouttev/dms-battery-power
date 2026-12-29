@@ -4,7 +4,7 @@ What changed for users in each version, newest first, grouped as Added, Changed,
 Fixed. DMS offers every change on `main` as a plugin update; versions mark the tested states,
 and each has a git tag (`v1.0.0`).
 
-## 1.1.0 (2026-12-28)
+## 1.1.0 (2026-12-29)
 
 ### Added
 
